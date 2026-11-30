@@ -79,6 +79,8 @@ impl Checker<'_> {
                 let (lo, hi) = self.intervals[*i];
                 lo > 0.0 || hi < 0.0
             }
+            // A sum or count may be undefined or 0; a mean or rank undefined.
+            NodeKind::Xs(..) => false,
             _ => false,
         }
     }

@@ -342,7 +342,7 @@ impl Checker<'_> {
                 NodeKind::Field(..) | NodeKind::Data(_) | NodeKind::Num(_) | NodeKind::Bool(_) | NodeKind::Param(_) => {
                     self.ir.nodes[i].lookback.clone()
                 }
-                NodeKind::Unary(_, a) => hist[*a].clone(),
+                NodeKind::Unary(_, a) | NodeKind::Xs(_, a) => hist[*a].clone(),
                 NodeKind::Binary(_, a, b) => history_max(&hist, &[*a, *b]),
                 NodeKind::Ternary(c, x, y) => history_max(&hist, &[*c, *x, *y]),
                 NodeKind::Call(_, ids) | NodeKind::UCall(_, ids) => history_max(&hist, ids),

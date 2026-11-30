@@ -303,8 +303,18 @@ impl Checker<'_> {
                     return None;
                 }
                 if builtins::in_cross_section_family(&name.name) {
-                    self.err(Diag::new(Code::XsInSeries, format!("`{}` is computed in handlers", name.name), e.span, "not in `series {}`")
-                        .note("a cross-sectional value needs every instrument's series first; compute it at the top of `on_bar` (or `on_open`/`on_close`)"));
+                    if self.ir.mode == Mode::Universe {
+                        return self.series_xs(name, args, e.span);
+                    }
+                    self.err(
+                        Diag::new(
+                            Code::XsInSeries,
+                            format!("`{}` in `series {{}}` needs `universe {{}}`", name.name),
+                            e.span,
+                            "no cross-section here",
+                        )
+                        .note("a cross-sectional value combines every instrument of a universe at one moment"),
+                    );
                     return None;
                 }
                 let b = self.builtin(name, args.len(), e.span)?;
@@ -359,6 +369,47 @@ impl Checker<'_> {
         }
     }
 
+    /// `xs_sum(x)` and the other cross-sectional reductions in a universe's series: one value per period over the
+    /// instruments with a bar whose argument is defined, undefined when there is none; the argument's lookback.
+    fn series_xs(&mut self, name: &Ident, args: &[Expr], span: Span) -> Option<usize> {
+        let Some(op) = builtins::cross_section(&name.name) else {
+            self.err(
+                Diag::new(
+                    Code::UnknownFunction,
+                    format!("unknown function `{}`", name.name),
+                    name.span,
+                    "not a function",
+                )
+                .note(builtins::unknown_cross_section_note()),
+            );
+            return None;
+        };
+        if args.len() != 1 {
+            self.err(Diag::new(
+                Code::FunctionArity,
+                format!("`{}` takes one argument", name.name),
+                span,
+                format!("{} given", args.len()),
+            ));
+            return None;
+        }
+        let a = self.sexpr(&args[0])?;
+        if !self.ir.nodes[a].ty.numeric() {
+            self.err(
+                Diag::new(
+                    Code::ArgumentType,
+                    format!("`{}` needs a number", name.name),
+                    args[0].span,
+                    format!("this is `{}`", self.ir.nodes[a].ty.name()),
+                )
+                .note("write `c ? 1 : 0` to count a condition"),
+            );
+            return None;
+        }
+        let lb = self.ir.nodes[a].lookback.clone();
+        Some(self.add_node(NodeKind::Xs(op, a), Ty::Real, Class::Maybe, lb))
+    }
+
     pub(super) fn real_input(&mut self, id: usize, e: &Expr, what: &str) -> bool {
         if !self.ir.nodes[id].ty.numeric() {
             self.err(Diag::new(
@@ -402,7 +453,7 @@ mod tests {
     use super::super::testing_ir::series;
     use crate::frontend::ast::Ty;
     use crate::frontend::diag::Code;
-    use crate::ir::{Ind, NodeKind};
+    use crate::ir::{Class, Ind, NodeKind, XsOp};
     use crate::sema::{Options, check};
 
     #[test]
@@ -457,9 +508,34 @@ mod tests {
             [Code::ConditionNotBool]
         );
         assert_eq!(
-            errors("universe {} series { real a = xs_rank(close); } on_bar { target(a); }"),
+            errors("series { real a = xs_rank(close); } on_bar { target(a); }"),
             [Code::XsInSeries]
         );
+        assert_eq!(
+            errors("instruments { y; } series { real a = xs_sum(y.close); } on_bar { target(y, a); }"),
+            [Code::XsInSeries]
+        );
+        assert_eq!(
+            errors("universe {} series { real a = xs_rank(close, 2); } on_bar { target(a); }"),
+            [Code::FunctionArity]
+        );
+        assert_eq!(
+            errors("universe {} series { real a = xs_sum(close > 1); } on_bar { target(a); }"),
+            [Code::ArgumentType]
+        );
+        assert_eq!(
+            errors("universe {} series { real a = xs_median(close); } on_bar { target(a); }"),
+            [Code::UnknownFunction]
+        );
+        assert_eq!(
+            errors("universe {} series { real a = xs_sum(x = close); } on_bar { target(a); }"),
+            [Code::NamedArgumentNotAllowed]
+        );
+        // In a universe a series reduction is one value per period, undefined over no defined argument.
+        let ir = ok("universe {} series { real r = xs_rank(close[2]); real n = xs_count(r); } on_bar { target(n); }");
+        assert!(matches!(series(&ir, "n").kind, NodeKind::Xs(XsOp::Count, _)));
+        assert_eq!(series(&ir, "n").class, Class::Maybe);
+        assert_eq!(super::super::testing_ir::lookback(&ir, "n"), 3.0);
         assert_eq!(
             errors("series { real a = ma(close, 5, 1, 2); } on_bar { target(a); }"),
             [Code::IndicatorArity]

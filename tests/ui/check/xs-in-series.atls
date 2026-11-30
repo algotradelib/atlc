@@ -1,4 +1,3 @@
-universe {}
 series {
   real m = xs_mean(close);
 }

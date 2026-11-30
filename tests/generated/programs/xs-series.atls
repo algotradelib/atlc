@@ -1,0 +1,24 @@
+// Cross-sectional reductions in series, on a fixture where one instrument lists late, one misses a period and one
+// period has no open (tests/generated/test-xs-series.cpp): `which` picks the value each instrument targets.
+universe {}
+params {
+  int which = 0;
+  real p = 3;
+}
+series {
+  real s = xs_sum(open);
+  real n = xs_count(open);
+  real ls = lag(s, 1);
+  real ms = roll_sum(s, 2);
+  real lr = lag(xs_rank(close), 1);
+  real a2 = roll_sum(s + p * 2, 2);
+  real b2 = roll_sum(lag(p, 1) + s, 2);
+  real e = xs_sum(defined(close[1]) ? close[1] : 100);
+  real z = xs_sum(close * 0);
+  real wq = roll_sum(xs_sum(close[2]), 1);
+}
+on_bar {
+  real hn = xs_count(close);
+  target(which == 0 ? s : which == 1 ? n : which == 2 ? ls : which == 3 ? ms : which == 4 ? lr : which == 5 ? a2 :
+    which == 6 ? b2 : which == 7 ? e : which == 8 ? hn : which == 9 ? z : wq);
+}

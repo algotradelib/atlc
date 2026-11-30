@@ -296,6 +296,22 @@ fn generated_strategies() {
         );
     }
     generate(&out, "extern_std", &programs.join("extern-std.atls"), &[], &[]);
+    // Series reductions: the sparse fixture's program under each policy and the ranks program, in every variant; the
+    // session program with sharing both ways.
+    for (variant, args) in VARIANTS {
+        for policy in ["restart", "skip", "poison"] {
+            let options = format!("universe {{}}\noptions {{ missing = {policy}; }}");
+            let edits = [("universe {}", options.as_str())];
+            let edits = if policy == "restart" { &[][..] } else { &edits[..] };
+            let name = format!("xs_series_{policy}_{variant}");
+            generate(&out, &name, &programs.join("xs-series.atls"), args, edits);
+        }
+        let name = format!("xs_series_rank_{variant}");
+        generate(&out, &name, &programs.join("xs-series-rank.atls"), args, &[]);
+    }
+    let session = programs.join("xs-series-session.atls");
+    generate(&out, "xs_series_session", &session, &[], &[]);
+    generate(&out, "xs_series_session_noshare", &session, &["--share", "off"], &[]);
     // Measures: compiled only where the library has `MeasureInput` (tests/support/atlc-test.cmake).
     let measures = programs.join("measures.atls");
     generate(&out, "measures_single", &measures, &[], &[]);

@@ -143,6 +143,9 @@ pub enum NodeKind {
         miss: Miss,
         value: usize,
     },
+    /// A cross-sectional reduction in a universe's series: over the instruments with a bar this period whose argument
+    /// is defined, undefined when there is none.
+    Xs(XsOp, usize),
 }
 
 impl NodeKind {
@@ -152,7 +155,9 @@ impl NodeKind {
             NodeKind::Field(..) | NodeKind::Data(_) | NodeKind::Num(_) | NodeKind::Bool(_) | NodeKind::Param(_) => {
                 vec![]
             }
-            NodeKind::Unary(_, a) | NodeKind::Ind(_, a, _, _) | NodeKind::Partial(a, _, _) => vec![*a],
+            NodeKind::Unary(_, a) | NodeKind::Ind(_, a, _, _) | NodeKind::Partial(a, _, _) | NodeKind::Xs(_, a) => {
+                vec![*a]
+            }
             NodeKind::Binary(_, a, b) | NodeKind::Pair(_, a, b, _) => vec![*a, *b],
             NodeKind::Ternary(a, b, c) => vec![*a, *b, *c],
             NodeKind::Call(_, args) | NodeKind::UCall(_, args) => args.clone(),

@@ -1,0 +1,16 @@
+// A shared series in session handlers (tests/generated/test-xs-series.cpp): `on_open` reads the values of the last
+// period before the opening point, which moves no series.
+universe {}
+params {
+  int which = 0;
+}
+series {
+  real s = xs_sum(close);
+  real ls = lag(s, 1);
+}
+on_open {
+  target(which == 0 ? s : ls);
+}
+on_close {
+  target(which == 0 ? s : ls);
+}

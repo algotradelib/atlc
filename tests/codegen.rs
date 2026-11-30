@@ -53,6 +53,7 @@ fn expected_headers() {
             Indicators::Incremental,
         ),
         ("measures", "Measures", Indicators::Incremental),
+        ("xs-series-rank", "XsSeriesRank", Indicators::Incremental),
     ];
     let bless = std::env::var_os("BLESS").is_some();
     let mut failed = vec![];
@@ -80,6 +81,29 @@ fn expected_headers() {
         failed.is_empty(),
         "differ from the generated code (BLESS=1 writes them): {failed:?}"
     );
+}
+
+/// A series reduction no handler reads adds nothing: the header is the program's without it, under either sharing.
+#[test]
+fn dead_series_reduction_adds_nothing() {
+    let source = std::fs::read_to_string(root().join("tests/programs/universe.atls")).unwrap();
+    // Declared last, so that the program's own nodes keep their numbers.
+    let last = "  real trend = ma(close, lookback);\n";
+    let dead = source.replacen(
+        last,
+        &format!("{last}  real unread = lag(xs_sum(close), 1) + xs_rank(close);\n"),
+        1,
+    );
+    assert_ne!(dead, source);
+    for share in [true, false] {
+        let options = Options {
+            share_rings: share,
+            ..options("Universe", "universe.atls", Indicators::Incremental)
+        };
+        let (with, warnings) = atlc::build(&dead, &options).unwrap_or_else(|e| panic!("{}", e[0].message));
+        assert_eq!(warnings.len(), 1, "the unread series is reported");
+        assert_eq!(with, build(&source, &options), "share {share}");
+    }
 }
 
 /// The runtime class of the member computing `v`, and the method the handler calls on it.

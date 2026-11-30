@@ -20,6 +20,77 @@ enum Repr {
     Checked,
 }
 
+/// Who owns a node of a universe with a series reduction, and on whose clock it moves.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Own {
+    /// Literals, parameters and pure expressions of them: no clock, computed once a period in the strategy.
+    Neutral,
+    /// One value a period for every instrument (`xs_sum`, and what reads only such values): the strategy's member.
+    Shared,
+    /// One value per instrument (bar fields, `xs_rank`, and what reads one): the lane's member, on the lane's clock.
+    Lane,
+}
+
+/// A universe with a live series reduction: each node's owner and depth (a reduction is one deeper than its argument,
+/// any other node as deep as its deepest input).
+struct Staged {
+    own: Vec<Own>,
+    depth: Vec<usize>,
+    /// The deepest live node.
+    top: usize,
+}
+
+impl Staged {
+    /// `None` when no live node is a series reduction: the universe is printed as it was before series reductions.
+    fn of(ir: &Ir) -> Option<Staged> {
+        let n = ir.nodes.len();
+        if !(0..n).any(|i| ir.live[i] && matches!(ir.nodes[i].kind, NodeKind::Xs(..))) {
+            return None;
+        }
+        let (mut own, mut depth) = (Vec::with_capacity(n), Vec::with_capacity(n));
+        for node in &ir.nodes {
+            let inputs = node.kind.inputs();
+            let deepest = inputs.iter().map(|&a| depth[a]).max().unwrap_or(0);
+            let joined = if inputs.iter().any(|&a| own[a] == Own::Lane) {
+                Own::Lane
+            } else if inputs.iter().any(|&a| own[a] == Own::Shared) {
+                Own::Shared
+            } else {
+                Own::Neutral
+            };
+            let (d, o) = match &node.kind {
+                NodeKind::Field(..) | NodeKind::Data(_) => (0, Own::Lane),
+                NodeKind::Num(_) | NodeKind::Bool(_) | NodeKind::Param(_) => (0, Own::Neutral),
+                NodeKind::Xs(XsOp::Rank, _) => (deepest + 1, Own::Lane),
+                NodeKind::Xs(..) => (deepest + 1, Own::Shared),
+                NodeKind::Unary(..)
+                | NodeKind::Binary(..)
+                | NodeKind::Ternary(..)
+                | NodeKind::Call(..)
+                | NodeKind::UCall(..) => (deepest, joined),
+                // A window over neutral values alone moves on the lane's clock, as it did before.
+                NodeKind::Ind(..) | NodeKind::Partial(..) | NodeKind::Pair(..) | NodeKind::UInd { .. } => {
+                    (deepest, if joined == Own::Neutral { Own::Lane } else { joined })
+                }
+            };
+            depth.push(d);
+            own.push(o);
+        }
+        let top = (0..n).filter(|&i| ir.live[i]).map(|i| depth[i]).max().unwrap_or(0);
+        Some(Staged { own, depth, top })
+    }
+}
+
+/// A series reduction's value from this period's scan (`rs<i>_sum`, `rs<i>_n`): undefined over no member.
+fn xs_result(op: XsOp, i: usize) -> String {
+    match op {
+        XsOp::Sum => format!("(rs{i}_n > 0 ? rs{i}_sum : atls::ops::NaN)"),
+        XsOp::Count => format!("(rs{i}_n > 0 ? static_cast<double>(rs{i}_n) : atls::ops::NaN)"),
+        XsOp::Mean => format!("(rs{i}_n > 0 ? rs{i}_sum / static_cast<double>(rs{i}_n) : atls::ops::NaN)"),
+        XsOp::Rank => unreachable!("a rank is scattered into the lanes"),
+    }
+}
+
 #[derive(Clone, Debug)]
 struct V {
     code: String,
@@ -132,6 +203,14 @@ pub struct Printer<'a> {
     force_checked: bool,
     /// In an indicator body: the int arguments known nonzero.
     unonzero_args: Vec<usize>,
+    /// A universe with a live series reduction; `None` otherwise.
+    staged: Option<Staged>,
+    /// With `staged`: the owner, and the depth if one, of the nodes, rings and objects being printed.
+    filter: Option<(Own, Option<usize>)>,
+    /// With `staged`: printing a lane's member function, which reads the strategy's values through `shared`.
+    lane_scope: bool,
+    /// With `staged`: the depths past 0 whose lane values have an update of their own (`update<d>`).
+    lane_depths: Vec<usize>,
 }
 
 pub fn print(ir: &Ir, o: &Options) -> String {
@@ -153,6 +232,10 @@ pub fn print(ir: &Ir, o: &Options) -> String {
         uvalues: vec![],
         force_checked: false,
         unonzero_args: vec![],
+        staged: None,
+        filter: None,
+        lane_scope: false,
+        lane_depths: vec![],
     };
     p.node_repr = ir
         .nodes
@@ -241,8 +324,35 @@ impl<'a> Printer<'a> {
 
     fn live_inds(&self) -> Vec<usize> {
         (0..self.ir.nodes.len())
-            .filter(|&i| self.ir.live[i] && matches!(self.ir.nodes[i].kind, NodeKind::Ind(..)))
+            .filter(|&i| self.ir.live[i] && matches!(self.ir.nodes[i].kind, NodeKind::Ind(..)) && self.in_filter(i))
             .collect()
+    }
+
+    /// Whether node `i` is among those being printed: always, unless a staged universe prints one owner (and depth).
+    fn in_filter(&self, i: usize) -> bool {
+        match (&self.staged, self.filter) {
+            (Some(s), Some((own, depth))) => s.own[i] == own && depth.is_none_or(|d| s.depth[i] == d),
+            _ => true,
+        }
+    }
+
+    /// In a staged universe, a strategy-owned value: read through `shared` from a lane's member function.
+    fn strategy_member(&self, i: usize) -> Option<String> {
+        let s = self.staged.as_ref()?;
+        if s.own[i] == Own::Lane {
+            return None;
+        }
+        let name = self.node_name(i);
+        Some(if self.lane_scope {
+            format!("shared.{name}")
+        } else {
+            name
+        })
+    }
+
+    /// Whether the members being printed include the state (a lane's, not a staged universe's strategy).
+    fn owns_state(&self) -> bool {
+        self.staged.is_none() || self.lane_scope
     }
 
     /// Ring owners: (ring name, input node, [(indicator node, extra)]). Shared: one per input and policy
@@ -347,7 +457,8 @@ impl<'a> Printer<'a> {
             },
             _ => V {
                 code: if self.in_on_bar {
-                    format!("{}{}", self.prefix, self.node_name(i))
+                    self.strategy_member(i)
+                        .unwrap_or_else(|| format!("{}{}", self.prefix, self.node_name(i)))
                 } else {
                     self.kept_name(i)
                 },
@@ -934,7 +1045,7 @@ impl<'a> Printer<'a> {
         let mut seen: Vec<String> = vec![];
         let mut out = vec![];
         for i in 0..self.ir.nodes.len() {
-            if !self.ir.live[i] {
+            if !self.ir.live[i] || !self.in_filter(i) {
                 continue;
             }
             match &self.ir.nodes[i].kind {
@@ -1049,7 +1160,10 @@ impl<'a> Printer<'a> {
                 continue;
             }
             let n = &ir.nodes[i];
+            let emit = self.in_filter(i);
             match &n.kind {
+                // Another owner's or depth's value: only the windows over it that are printed here move.
+                _ if !emit => {}
                 NodeKind::Field(k, f) => {
                     let code = self.field_code(*k, *f);
                     let name = self.node_name(i);
@@ -1151,6 +1265,17 @@ impl<'a> Printer<'a> {
                     let name = self.node_name(i);
                     let code = format!("obj{}_.v_{}", owner, ir.indicators[*def].values[*value].name);
                     self.decl(indent, "double", &name, &code);
+                }
+                NodeKind::Xs(op, _) => {
+                    assert!(
+                        self.staged.is_some(),
+                        "a series reduction is printed by the staged universe"
+                    );
+                    // A shared value takes this period's scan; a rank was scattered into the lanes before this pass.
+                    if *op != XsOp::Rank {
+                        let name = self.node_name(i);
+                        self.decl(indent, "double", &name, &xs_result(*op, i));
+                    }
                 }
                 _ => {
                     let code = self.series_node_code(i).unwrap();
@@ -1299,7 +1424,8 @@ impl<'a> Printer<'a> {
         for p in self.poison_flags() {
             self.line(indent, &format!("{} = false;", p));
         }
-        for st in &ir.state {
+        let states = if self.owns_state() { &ir.state[..] } else { &[] };
+        for st in states {
             let v = self.cexpr(&st.init);
             let v = match st.ty {
                 Ty::Bool => format!("({} != 0)", v),
@@ -1342,7 +1468,8 @@ impl<'a> Printer<'a> {
             let ty = self.obj_type(i);
             self.line(indent, &format!("{} obj{}_;", ty, i));
         }
-        for st in &ir.state {
+        let states = if self.owns_state() { &ir.state[..] } else { &[] };
+        for st in states {
             self.line(indent, &format!("{} st_{}_{{}};", Self::cty(st.ty), st.name));
         }
     }
@@ -1991,6 +2118,9 @@ impl<'a> Printer<'a> {
     /// A universe's lanes take the slice's bars: each instrument's series move, and those past their warm-up are
     /// active.
     fn lane_updates(&mut self, indent: usize) {
+        if self.staged.is_some() {
+            return self.staged_updates(indent);
+        }
         let ir = self.ir;
         let bar = if ir.period_clock { "bar" } else { "*bar" };
         self.line(indent, "for (std::size_t ln = 0; ln < lanes_.size(); ++ln) {");
@@ -2009,6 +2139,225 @@ impl<'a> Printer<'a> {
         self.line(indent + 1, "active_[ln] = lanes_[ln].bars_ >= warmup_ ? 1 : 0;");
         self.held_lines(indent + 1);
         self.line(indent, "}");
+    }
+
+    /// The period of a universe with a series reduction: the strategy's neutral values, the lanes' values of depth 0
+    /// (each lane's clock moves once), then for each depth the reductions of that depth in one scan over the lanes with a
+    /// bar this period, the strategy's values of that depth and the lanes' values of that depth.
+    fn staged_updates(&mut self, indent: usize) {
+        let ir = self.ir;
+        let top = self.staged.as_ref().map_or(0, |s| s.top);
+        self.strategy_pass(indent, Own::Neutral, 0);
+        let bar = if ir.period_clock { "bar" } else { "*bar" };
+        self.line(indent, "for (std::size_t ln = 0; ln < lanes_.size(); ++ln) {");
+        self.line(indent + 1, "active_[ln] = 0;");
+        self.line(indent + 1, "fresh_[ln] = 0;");
+        self.line(indent + 1, "tg_[ln] = atls::ops::Target{};");
+        self.line(indent + 1, "const auto* bar = slice.find(ids_[ln]);");
+        self.line(indent + 1, "if (bar == nullptr) {");
+        if ir.period_clock {
+            self.line(indent + 2, "lanes_[ln].update(params_, nullptr, *this);");
+        }
+        self.line(indent + 2, "continue;");
+        self.line(indent + 1, "}");
+        self.line(indent + 1, "fresh_[ln] = 1;");
+        self.line(indent + 1, "lanes_[ln].price_ = bar->bar_.close_;");
+        self.line(indent + 1, &format!("lanes_[ln].update(params_, {}, *this);", bar));
+        self.line(indent + 1, "active_[ln] = lanes_[ln].bars_ >= warmup_ ? 1 : 0;");
+        self.held_lines(indent + 1);
+        self.line(indent, "}");
+        for d in 1..=top {
+            self.reduction_scan(indent, d);
+            self.strategy_pass(indent, Own::Shared, d);
+            if self.lane_depths.contains(&d) {
+                self.line(indent, "for (std::size_t ln = 0; ln < lanes_.size(); ++ln) {");
+                if !ir.period_clock {
+                    // Restart: a lane without a bar keeps its values.
+                    self.line(indent + 1, "if (!fresh_[ln]) {");
+                    self.line(indent + 2, "continue;");
+                    self.line(indent + 1, "}");
+                }
+                self.line(indent + 1, &format!("lanes_[ln].update{d}(params_, *this);"));
+                self.line(indent, "}");
+            }
+        }
+    }
+
+    /// A staged lane's member functions past depth 0, `update<d>`, for each depth with lane values or windows over them;
+    /// they run after the depth's reductions and strategy values, and do not move the lane's clock.
+    fn lane_depth_updates(&mut self, shared: &str) {
+        let top = self.staged.as_ref().map_or(0, |s| s.top);
+        for d in 1..=top {
+            self.filter = Some((Own::Lane, Some(d)));
+            let saved = std::mem::take(&mut self.out);
+            self.series_lines(3);
+            let body = std::mem::replace(&mut self.out, saved);
+            if body.is_empty() {
+                continue;
+            }
+            self.lane_depths.push(d);
+            self.line(0, "");
+            self.line(
+                2,
+                &format!("/** This instrument's series of depth {d}, after the reductions they read. */"),
+            );
+            self.line(
+                2,
+                &format!("void update{d}([[maybe_unused]] const Params& params_{shared}) {{"),
+            );
+            self.fp_contract();
+            self.out.push_str(&body);
+            self.line(2, "}");
+        }
+    }
+
+    /// A staged universe's strategy-owned values (neutral and shared), each with its type.
+    fn strategy_values(&self) -> Vec<(usize, &'static str)> {
+        let ir = self.ir;
+        let Some(s) = &self.staged else {
+            return vec![];
+        };
+        (0..ir.nodes.len())
+            .filter(|&i| {
+                ir.live[i]
+                    && s.own[i] != Own::Lane
+                    && !matches!(
+                        ir.nodes[i].kind,
+                        NodeKind::Num(_) | NodeKind::Bool(_) | NodeKind::Param(_)
+                    )
+            })
+            .map(|i| {
+                let ty = if self.node_repr[i] == Repr::Plain {
+                    Self::cty(ir.nodes[i].ty)
+                } else {
+                    "double"
+                };
+                (i, ty)
+            })
+            .collect()
+    }
+
+    /// In a staged universe's `setup()`: the strategy's values, rings and indicators reset, and no lane fresh.
+    fn staged_setup(&mut self, indent: usize) {
+        self.filter = Some((Own::Shared, None));
+        self.reset_lines(indent);
+        self.filter = None;
+        for (i, _) in self.strategy_values() {
+            let name = self.node_name(i);
+            self.line(indent, &format!("{name} = {{}};"));
+        }
+        self.line(indent, "fresh_.assign(ids_.size(), 0);");
+    }
+
+    /// A staged universe's strategy members: which lanes have a bar this period, the strategy's values, their rings and
+    /// indicators, and each rank's sorted values.
+    fn staged_members(&mut self, indent: usize) {
+        let ir = self.ir;
+        self.line(indent, "std::vector<unsigned char> fresh_;");
+        for (i, ty) in self.strategy_values() {
+            let name = self.node_name(i);
+            self.line(indent, &format!("{ty} {name}{{}};"));
+        }
+        self.filter = Some((Own::Shared, None));
+        self.object_members(indent);
+        self.filter = None;
+        for i in 0..ir.nodes.len() {
+            if ir.live[i] && matches!(ir.nodes[i].kind, NodeKind::Xs(XsOp::Rank, _)) {
+                self.line(indent, &format!("std::vector<std::pair<double, std::size_t>> rs{i}_;"));
+            }
+        }
+    }
+
+    /// The strategy's values of one owner and depth, in dependency order, in the strategy's scope.
+    fn strategy_pass(&mut self, indent: usize, own: Own, depth: usize) {
+        self.filter = Some((own, Some(depth)));
+        let (lane, on_bar) = (self.lane, self.in_on_bar);
+        self.lane = true;
+        self.in_on_bar = true;
+        self.series_lines(indent);
+        self.lane = lane;
+        self.in_on_bar = on_bar;
+        self.filter = None;
+    }
+
+    /// The series reductions of one depth: one scan over the lanes with a bar this period, accumulating each sum and
+    /// count and collecting each rank's values (members: the defined arguments), then each rank sorted and scattered.
+    fn reduction_scan(&mut self, indent: usize, d: usize) {
+        let ir = self.ir;
+        let Some(staged) = &self.staged else {
+            return;
+        };
+        let xs: Vec<(usize, XsOp, usize)> = (0..ir.nodes.len())
+            .filter(|&i| ir.live[i] && staged.depth[i] == d)
+            .filter_map(|i| match ir.nodes[i].kind {
+                NodeKind::Xs(op, a) => Some((i, op, a)),
+                _ => None,
+            })
+            .collect();
+        if xs.is_empty() {
+            return;
+        }
+        for &(i, op, _) in &xs {
+            match op {
+                XsOp::Rank => self.line(indent, &format!("rs{i}_.clear();")),
+                XsOp::Count => self.line(indent, &format!("std::size_t rs{i}_n = 0;")),
+                XsOp::Sum | XsOp::Mean => {
+                    self.line(indent, &format!("double rs{i}_sum = 0;"));
+                    self.line(indent, &format!("std::size_t rs{i}_n = 0;"));
+                }
+            }
+        }
+        let ranks: Vec<String> = xs
+            .iter()
+            .filter(|x| x.1 == XsOp::Rank)
+            .map(|x| self.node_name(x.0))
+            .collect();
+        self.line(indent, "for (std::size_t ln = 0; ln < lanes_.size(); ++ln) {");
+        self.line(indent + 1, "[[maybe_unused]] auto& L = lanes_[ln];");
+        self.line(indent + 1, "if (!fresh_[ln]) {");
+        if ir.period_clock {
+            // Skip and poison: a lane without a bar takes an undefined rank, and restart keeps it.
+            for r in &ranks {
+                self.line(indent + 2, &format!("L.{r} = atls::ops::NaN;"));
+            }
+        }
+        self.line(indent + 2, "continue;");
+        self.line(indent + 1, "}");
+        for r in &ranks {
+            self.line(indent + 1, &format!("L.{r} = atls::ops::NaN;"));
+        }
+        let (prefix, on_bar) = (std::mem::replace(&mut self.prefix, "L.".into()), self.in_on_bar);
+        self.in_on_bar = true;
+        for &(i, op, a) in &xs {
+            let v = checked(&self.node_v(a));
+            self.line(indent + 1, &format!("const double v{i} = {v};"));
+            self.line(indent + 1, &format!("if (!std::isnan(v{i})) {{"));
+            match op {
+                XsOp::Rank => self.line(indent + 2, &format!("rs{i}_.emplace_back(v{i}, ln);")),
+                XsOp::Count => self.line(indent + 2, &format!("++rs{i}_n;")),
+                XsOp::Sum | XsOp::Mean => {
+                    self.line(indent + 2, &format!("rs{i}_sum += v{i};"));
+                    self.line(indent + 2, &format!("++rs{i}_n;"));
+                }
+            }
+            self.line(indent + 1, "}");
+        }
+        self.prefix = prefix;
+        self.in_on_bar = on_bar;
+        self.line(indent, "}");
+        for &(i, op, _) in &xs {
+            if op == XsOp::Rank {
+                // Ascending from 1, ties by universe order (the lane's index).
+                let name = self.node_name(i);
+                self.line(indent, &format!("std::sort(rs{i}_.begin(), rs{i}_.end());"));
+                self.line(indent, &format!("for (std::size_t k = 0; k < rs{i}_.size(); ++k) {{"));
+                self.line(
+                    indent + 1,
+                    &format!("lanes_[rs{i}_[k].second].{name} = static_cast<double>(k + 1);"),
+                );
+                self.line(indent, "}");
+            }
+        }
     }
 
     /// In a lane loop: an active instrument whose holding cannot be read takes no part.
@@ -2234,6 +2583,9 @@ impl<'a> Printer<'a> {
     fn program_universe(&mut self) {
         let ir = self.ir;
         let o = self.o;
+        // A live series reduction stages the period by depth; without one the universe is printed as before.
+        self.staged = Staged::of(ir);
+        let staged = self.staged.is_some();
         self.header();
         self.params_struct();
         self.user_defs();
@@ -2256,12 +2608,17 @@ impl<'a> Printer<'a> {
             self.line(2, "double held_{0};");
             self.line(2, "atl::Decimal64 net_{};");
         }
+        if staged {
+            self.filter = Some((Own::Lane, None));
+            self.lane_scope = true;
+        }
         for i in 0..ir.nodes.len() {
             if !ir.live[i]
                 || matches!(
                     ir.nodes[i].kind,
                     NodeKind::Num(_) | NodeKind::Bool(_) | NodeKind::Param(_)
                 )
+                || !self.in_filter(i)
             {
                 continue;
             }
@@ -2282,11 +2639,19 @@ impl<'a> Printer<'a> {
         self.reset_lines(3);
         self.line(2, "}");
         self.line(0, "");
+        // A staged lane's updates read the strategy's values through `shared`.
+        let shared = if staged {
+            format!(", [[maybe_unused]] const {}& shared", o.name)
+        } else {
+            String::new()
+        };
         if ir.period_clock {
             self.line(2, "/** Takes this instrument's bar, or a missing period (`nullptr`): fields, then series in dependency order. */");
             self.line(
                 2,
-                "void update([[maybe_unused]] const Params& params_, const atl::strategy::BarEvent* bar) {",
+                &format!(
+                    "void update([[maybe_unused]] const Params& params_, const atl::strategy::BarEvent* bar{shared}) {{"
+                ),
             );
         } else {
             self.line(
@@ -2295,16 +2660,26 @@ impl<'a> Printer<'a> {
             );
             self.line(
                 2,
-                "void update([[maybe_unused]] const Params& params_, const atl::strategy::BarEvent& bar) {",
+                &format!(
+                    "void update([[maybe_unused]] const Params& params_, const atl::strategy::BarEvent& bar{shared}) {{"
+                ),
             );
         }
         self.fp_contract();
         self.line(3, "++bars_;");
         self.lane = true;
         self.in_on_bar = true;
+        if staged {
+            self.filter = Some((Own::Lane, Some(0)));
+        }
         self.series_lines(3);
-        self.lane = false;
         self.line(2, "}");
+        if staged {
+            self.lane_depth_updates(&shared);
+        }
+        self.lane = false;
+        self.filter = None;
+        self.lane_scope = false;
         self.line(1, "};");
         self.line(0, "");
         self.line(
@@ -2369,6 +2744,9 @@ impl<'a> Printer<'a> {
         self.line(2, "}");
         self.line(2, "active_.assign(ids_.size(), 0);");
         self.line(2, "tg_.assign(ids_.size(), atls::ops::Target{});");
+        if staged {
+            self.staged_setup(2);
+        }
         let members = self.members.clone();
         for m in &members {
             // `std::vector<T> name_;` -> `name_.assign(n, T{})`
@@ -2394,6 +2772,9 @@ impl<'a> Printer<'a> {
         self.line(1, "std::vector<unsigned char> active_;");
         self.line(1, "std::vector<atls::ops::Target> tg_;");
         self.line(1, "std::vector<std::pair<double, std::size_t>> xs_sort_;");
+        if staged {
+            self.staged_members(1);
+        }
         for m in &members {
             self.line(1, m);
         }
@@ -2854,9 +3235,14 @@ impl<'a> Printer<'a> {
         self.line(0, "#endif");
     }
 
-    /// The count a poison threshold is measured in: the bars the values have taken.
+    /// The count a poison threshold is measured in: the bars the values have taken, or for a staged universe's
+    /// strategy-owned values the periods delivered.
     fn clock(&self) -> &'static str {
-        "bars_"
+        if self.staged.is_some() && !self.lane_scope {
+            "periods_"
+        } else {
+            "bars_"
+        }
     }
 
     /// Updates indicators over one input that share a policy. Restart: an undefined input restarts them

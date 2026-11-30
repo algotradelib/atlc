@@ -11,7 +11,7 @@ if(NOT ATLC_OUT)
 endif()
 
 enable_testing()
-set(sources test-one.cpp test-several.cpp test-identity.cpp test-edges.cpp test-pricing.cpp test-data.cpp test-history.cpp test-extern.cpp)
+set(sources test-one.cpp test-several.cpp test-identity.cpp test-edges.cpp test-pricing.cpp test-data.cpp test-history.cpp test-extern.cpp test-xs-series.cpp)
 if(ATLC_HAS_MEASURE_INPUT)
   list(APPEND sources test-measures.cpp)
 else()
