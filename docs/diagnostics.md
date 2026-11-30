@@ -838,7 +838,7 @@ error[unknown-function]: unknown function `cube`
   |
 2 |   target(cube(close));
   |          ^^^^ not a function
-  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universe handlers): xs_mean xs_sum xs_count xs_rank
+  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universes): xs_mean xs_sum xs_count xs_rank
 ```
 
 From `tests/ui/check/unknown-function.atls`.
@@ -1384,15 +1384,15 @@ From `tests/ui/check/bars-outside-universe.atls`.
 
 ### `xs-in-series`
 
-A cross-sectional operator in `series {}`; it is computed in handlers.
+A cross-sectional operator in the `series {}` of a program without `universe {}`.
 
 ```
-error[xs-in-series]: `xs_mean` is computed in handlers
- --> tests/ui/check/xs-in-series.atls:3:12
+error[xs-in-series]: `xs_mean` in `series {}` needs `universe {}`
+ --> tests/ui/check/xs-in-series.atls:2:12
   |
-3 |   real m = xs_mean(close);
-  |            ^^^^^^^^^^^^^^ not in `series {}`
-  = a cross-sectional value needs every instrument's series first; compute it at the top of `on_bar` (or `on_open`/`on_close`)
+2 |   real m = xs_mean(close);
+  |            ^^^^^^^^^^^^^^ no cross-section here
+  = a cross-sectional value combines every instrument of a universe at one moment
 ```
 
 From `tests/ui/check/xs-in-series.atls`.

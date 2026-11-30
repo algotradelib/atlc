@@ -312,7 +312,7 @@ pub(crate) fn unknown_function_note() -> String {
         .chain(PAIRS.iter().map(|e| e.name))
         .collect();
     format!(
-        "functions: {}; indicators (series only): {}; cross-sectional (universe handlers): {}",
+        "functions: {}; indicators (series only): {}; cross-sectional (universes): {}",
         functions.join(" "),
         indicators.join(" "),
         cross_section_names()
