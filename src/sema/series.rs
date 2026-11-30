@@ -11,8 +11,11 @@ impl Checker<'_> {
     pub(super) fn add_node(&mut self, kind: NodeKind, ty: Ty, class: Class, lookback: CExpr) -> usize {
         // The type is part of the identity: an `int` and a `real` literal of one value are different expressions.
         let key = format!("{:?} {:?}", kind, ty);
-        // Bar fields are the inputs: always one node each, so handlers and series agree.
-        let cons = self.opts.share || self.cons_pair_inputs || matches!(kind, NodeKind::Field(..) | NodeKind::Data(..));
+        // Bar fields are the inputs: always one node each, so handlers and series agree. A series reduction is one value
+        // per expression, so that identical calls over it share one instance.
+        let cons = self.opts.share
+            || self.cons_inputs
+            || matches!(kind, NodeKind::Field(..) | NodeKind::Data(..) | NodeKind::Xs(..));
         if cons && let Some(&id) = self.consed.get(&key) {
             return id;
         }
@@ -393,7 +396,10 @@ impl Checker<'_> {
             ));
             return None;
         }
-        let a = self.sexpr(&args[0])?;
+        let merging = std::mem::replace(&mut self.cons_inputs, true);
+        let a = self.sexpr(&args[0]);
+        self.cons_inputs = merging;
+        let a = a?;
         if !self.ir.nodes[a].ty.numeric() {
             self.err(
                 Diag::new(

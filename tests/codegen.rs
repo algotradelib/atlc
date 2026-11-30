@@ -106,6 +106,30 @@ fn dead_series_reduction_adds_nothing() {
     }
 }
 
+/// Identical calls over a reduction written in each call are one reduction and one instance, under either sharing:
+/// a user indicator per lane (an instrument's value and a shared one) and one over shared values alone.
+#[test]
+fn inline_series_reduction_is_one_instance() {
+    let rank = std::fs::read_to_string(root().join("tests/generated/programs/xs-series-rank.atls")).unwrap();
+    let shared = "universe {}\nindicator acc(real x) { state real s = 0; update { s = s + x; } value real a = s; \
+                  value real b = 2 * s; }\nseries { real a = acc(xs_sum(close * 2)).a; real b = acc(xs_sum(close * 2)).b; }\n\
+                  on_bar { target(a + b); }\n";
+    for share in [true, false] {
+        let options = Options {
+            share_rings: share,
+            ..options("Probe", "probe.atls", Indicators::Incremental)
+        };
+        let header = build(&rank, &options);
+        assert_eq!(header.matches(" Ind_spread_skip obj").count(), 1, "share {share}");
+        assert_eq!(header.matches(".step_skip(").count(), 1, "share {share}");
+        // The scan accumulates the top-k sum and the mean, once each.
+        assert_eq!(header.matches("_sum = 0;").count(), 2, "share {share}");
+        let header = build(shared, &options);
+        assert_eq!(header.matches(" Ind_acc_restart obj").count(), 1, "share {share}");
+        assert_eq!(header.matches("_sum = 0;").count(), 1, "share {share}");
+    }
+}
+
 /// The runtime class of the member computing `v`, and the method the handler calls on it.
 fn class_and_method(header: &str) -> (String, String) {
     let decl = header

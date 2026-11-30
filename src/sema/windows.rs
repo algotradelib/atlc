@@ -229,9 +229,9 @@ impl Checker<'_> {
             ));
             return None;
         }
-        let merging = std::mem::replace(&mut self.cons_pair_inputs, true);
+        let merging = std::mem::replace(&mut self.cons_inputs, true);
         let (a, b) = (self.sexpr(&args[0]), self.sexpr(&args[1]));
-        self.cons_pair_inputs = merging;
+        self.cons_inputs = merging;
         let window = self.cexpr(&args[2], &format!("`{}`'s window", n), true);
         let (a, b, (window, _)) = (a?, b?, window?);
         if !self.real_input(a, &args[0], n) || !self.real_input(b, &args[1], n) {

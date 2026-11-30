@@ -40,7 +40,7 @@ indicator mean_sd(real x, int n) {
   Since `skip` computes them again on a step whose input is missing, a `real` argument read in a value may be undefined there, as in a handler: a condition on it is undefined, and `defined(x)` tests it.
 - `warmup n;` states the periods before the first value; `w.count` is the number of valid (not missing) tuples in the window.
 - An indicator may be called only in `series {}`; its lookback and definedness are inferred, with the checks that apply to built-ins.
-- Identical calls share one instance.
+- Identical calls share one instance; under `atlc build --share off`, only calls whose inputs are the same series (bar fields, values of `data {}`, declared series, cross-sectional reductions in a universe's series): there an expression written in each call is computed once per call ([the generated C++](generated-code.md)).
 - In a universe, a call over values shared by every instrument (cross-sectional values in series) is one instance for the program, and moves once per period; a call with any per-instrument input is one instance per instrument ([instruments](instruments.md), "Cross-sectional values in series").
 
 Not available yet: arrays, `w.ago(k)`, windows of derived values, and an include for a prelude of indicators written in atls.

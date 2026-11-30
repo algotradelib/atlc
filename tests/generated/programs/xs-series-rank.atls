@@ -1,6 +1,7 @@
 // Ranks and what reads them in series, under `missing = skip` (tests/generated/test-xs-series.cpp): ties by universe
 // order, a sum over the top `k` of the same period's ranks, and a user indicator and a fit over an instrument's value
-// and a value shared by all; `which` picks the value each instrument targets.
+// and a value shared by all (the indicator's over a reduction written in each call: one instance under either
+// sharing); `which` picks the value each instrument targets.
 universe {}
 options { missing = skip; }
 indicator spread(real x, real y) {
@@ -19,8 +20,8 @@ series {
   real top = r <= k ? close : 0;
   real t2 = xs_sum(top);
   real m = xs_mean(close);
-  real d = spread(close, m).d;
-  real dt = spread(close, m).t;
+  real d = spread(close, xs_mean(close)).d;
+  real dt = spread(close, xs_mean(close)).t;
   real slope = roll_ols(close, m, 2).slope;
   real cut = roll_ols(close, m, 2).intercept;
 }
