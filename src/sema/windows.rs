@@ -302,27 +302,7 @@ impl Checker<'_> {
                 continue;
             }
             live[n] = true;
-            match &self.ir.nodes[n].kind {
-                NodeKind::Unary(_, a) => stack.push(*a),
-                NodeKind::Binary(_, a, b) => {
-                    stack.push(*a);
-                    stack.push(*b)
-                }
-                NodeKind::Ternary(a, b, c) => {
-                    stack.push(*a);
-                    stack.push(*b);
-                    stack.push(*c)
-                }
-                NodeKind::Call(_, args) => stack.extend(args.iter().copied()),
-                NodeKind::Ind(_, a, _, _) | NodeKind::Partial(a, _, _) => stack.push(*a),
-                NodeKind::Pair(_, a, b, _) => {
-                    stack.push(*a);
-                    stack.push(*b)
-                }
-                NodeKind::UCall(_, args) => stack.extend(args.iter().copied()),
-                NodeKind::UInd { inputs, .. } => stack.extend(inputs.iter().copied()),
-                _ => {}
-            }
+            stack.extend(self.ir.nodes[n].kind.inputs());
         }
         let mut kept: Vec<usize> = self
             .reads

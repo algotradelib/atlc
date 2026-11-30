@@ -145,6 +145,22 @@ pub enum NodeKind {
     },
 }
 
+impl NodeKind {
+    /// The nodes this one reads, in order.
+    pub fn inputs(&self) -> Vec<usize> {
+        match self {
+            NodeKind::Field(..) | NodeKind::Data(_) | NodeKind::Num(_) | NodeKind::Bool(_) | NodeKind::Param(_) => {
+                vec![]
+            }
+            NodeKind::Unary(_, a) | NodeKind::Ind(_, a, _, _) | NodeKind::Partial(a, _, _) => vec![*a],
+            NodeKind::Binary(_, a, b) | NodeKind::Pair(_, a, b, _) => vec![*a, *b],
+            NodeKind::Ternary(a, b, c) => vec![*a, *b, *c],
+            NodeKind::Call(_, args) | NodeKind::UCall(_, args) => args.clone(),
+            NodeKind::UInd { inputs, .. } => inputs.clone(),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Node {
     pub kind: NodeKind,

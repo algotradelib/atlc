@@ -1132,8 +1132,9 @@ impl<'a> Printer<'a> {
                                 self.line(
                                     indent + 1,
                                     &format!(
-                                        "if (!obj{i}_.poisoned_ && bars_ >= static_cast<std::size_t>({lb})) {{",
+                                        "if (!obj{i}_.poisoned_ && {clock} >= static_cast<std::size_t>({lb})) {{",
                                         i = i,
+                                        clock = self.clock(),
                                         lb = lb
                                     ),
                                 );
@@ -2853,6 +2854,11 @@ impl<'a> Printer<'a> {
         self.line(0, "#endif");
     }
 
+    /// The count a poison threshold is measured in: the bars the values have taken.
+    fn clock(&self) -> &'static str {
+        "bars_"
+    }
+
     /// Updates indicators over one input that share a policy. Restart: an undefined input restarts them
     /// all. Skip: the undefined value takes its slot and is left out. Poison: the first undefined value
     /// after the input's own warm-up makes them undefined for good.
@@ -2945,8 +2951,9 @@ impl<'a> Printer<'a> {
             self.line(
                 at + 1,
                 &format!(
-                    "if (!{f} && bars_ >= static_cast<std::size_t>({lb})) {{",
+                    "if (!{f} && {clock} >= static_cast<std::size_t>({lb})) {{",
                     f = flag,
+                    clock = self.clock(),
                     lb = lb
                 ),
             );
