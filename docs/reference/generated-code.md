@@ -41,6 +41,10 @@ A program with `data {}` also states `using data_type = atls::DataRecord;` and `
 A universe with `on_open` or `on_close` asks the library's `atl::strategy::SessionEdges` which slice opens its session and which closes it, by the runner's session window (`ctx.session()`).
 On the opening slice it runs `on_open` before the slice's bars enter the series; on the closing slice, `on_close` after they do; a point at the open (a daily bar stamped at the open) enters no series.
 
+A universe whose series read a cross-sectional reduction keeps what is shared by every instrument in the struct itself, not in the instruments' lanes: the shared values, their windows and indicators are members, reset by `setup()`.
+Each period it computes the values that read only literals and parameters, each instrument's values of depth 0, then for each depth the reductions in one pass over the instruments with that period's bar, the shared values and each instrument's values of that depth; a rank sorts its members.
+A universe without one is generated as before.
+
 Each handler call submits at most one `TargetPosition` per instrument: the last target it stated, in whole shares, with the struct's name in lower case as the tag.
 A target stated again on a later bar is submitted again.
 

@@ -39,4 +39,8 @@ A measure's reductions skip undefined values and take no policy: neither a `miss
 Under `skip` and `poison`, a universe runs on a period clock: every instrument takes every period ([instruments](instruments.md)).
 Under `restart`, each instrument runs on its own bars.
 
+A shared series (a cross-sectional reduction in `series {}`, and what reads only such values) moves once per period delivered to the universe, under every policy, and its windows take the same policies over it: a period with no member makes a reduction undefined, which restarts a `restart` window, takes its slot in a `skip` window and latches a `poison` one.
+A `poison` window or indicator latches when any of its inputs is missing at or after the largest of their lookbacks, counted on its own clock (delivered periods for a shared one, the instrument's for one per instrument); its own warm-up is not a missing value.
+Only windows and indicators latch: a reduction or an arithmetic expression whose input was missing is defined again on the next defined input.
+
 For comparison with other tools: `skip` is how Chan's MATLAB `smartMovingAvg` and `smartMovingStd` treat missing values; `restart` is pandas' `rolling` with its default minimum; `poison` is what a running sum that adds a NaN does.

@@ -41,6 +41,7 @@ indicator mean_sd(real x, int n) {
 - `warmup n;` states the periods before the first value; `w.count` is the number of valid (not missing) tuples in the window.
 - An indicator may be called only in `series {}`; its lookback and definedness are inferred, with the checks that apply to built-ins.
 - Identical calls share one instance.
+- In a universe, a call over values shared by every instrument (cross-sectional values in series) is one instance for the program, and moves once per period; a call with any per-instrument input is one instance per instrument ([instruments](instruments.md), "Cross-sectional values in series").
 
 Not available yet: arrays, `w.ago(k)`, windows of derived values, and an include for a prelude of indicators written in atls.
 

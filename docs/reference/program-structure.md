@@ -12,6 +12,7 @@ Each block kind appears at most once, except `indicator`, which appears once per
   Parameters are run-time values: changing one does not recompile.
 - `series {}`: `real` or `bool` declarations (not `int`), recomputed every period, in dependency order.
   A series reads bar fields (`open high low close volume`), values of `data {}`, parameters and earlier series; it must not read `state` or `held`.
+  In a universe it may also combine instruments with `xs_sum`, `xs_mean`, `xs_count` and `xs_rank` ([instruments](instruments.md), "Cross-sectional values in series").
   Indicators are allowed only here: a streaming indicator must see every period, so it must not sit under an `if`.
   A series no handler reads, directly or through another series, is not computed, and the checker warns about it.
 - `state {}`: typed values kept between periods, written only by handlers.
@@ -102,10 +103,12 @@ Refusing built-in names for arguments, loop variables and an indicator's window,
   - `roll_ols(y, x, n)`: max(Ly, Lx) + n - 1;
   - a user indicator: its inputs' largest lookback plus its window's length minus one, or its declared warm-up minus one, whichever is larger (an external indicator has no window: its warm-up's);
   - an expression of several inputs: the largest of their lookbacks;
+  - a cross-sectional reduction in a universe's series: its argument's lookback;
   - under `missing = skip`: see [missing values](missing-values.md).
   The checker keeps each lookback as an expression of parameters, and refuses a program whose lookback expression is more than 256 levels high, the nesting limit of [syntax](syntax.md); a chain of indicators over indicators deepens it, by several levels for a `skip` window, a pair indicator or a user indicator.
   So `ma(ma(close, 20), 30)` needs 49 periods.
 - The periodic handlers' first call comes after max(1, warmup, the lookbacks of every series any handler reads) periods: one gate for the program.
+  In a universe each instrument passes it on its own clock: under `restart` an instrument listed late waits the whole gate in its own bars, even when it reads only shared values that are already defined.
   `warmup` is set in `options { warmup = EXPR; }`, a whole number built from integer literals and integer parameters with `+ - *` and negation; unlike a window's length, it is not proved at least 1, and it only raises the gate, for a strategy that needs a longer start than its lookbacks.
   `warmup` is not a block: the former top-level statement `warmup EXPR;` is refused.
 - After that gate the checker treats eventually-defined values as defined, but a handler can still see an undefined value: an undefined input restarts an indicator, and `skip`, `poison` or a domain error (`log(0)`) can leave a value undefined ([types and definedness](types-and-definedness.md)).
@@ -118,4 +121,5 @@ Refusing built-in names for arguments, loop variables and an indicator's window,
   The gate is unchanged, so a backtest still decides from the gate over the windows there are.
   The figure covers finite windows only: an `ema`'s seed, what an external indicator's C++ keeps beyond its declared warm-up, any state a user indicator keeps (in `update`, `enter` or `leave`, with a window or without: a declared window does not make `leave` undo `enter`), a user indicator's declared warm-up under `missing = skip` over an input that can be missing, a `poison` latch, any `state`, and the windows over them carry values from their own start, so a live run's first decision can differ from a backtest's on them.
   Raising `warmup` does not help a `state`, since states change only once the gate has passed.
+  In a universe with cross-sectional series the figure counts periods, but a shared value carries what every instrument's history gave it, and under `restart` an instrument's windows move on its own bars: a live run whose history holds other instruments or other missing bars than the backtest's can decide differently at first.
   Nor does the figure cover a broker that returns fewer bars than requested, or floating-point sums whose result depends on where they started.

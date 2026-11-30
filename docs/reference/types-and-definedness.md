@@ -35,6 +35,7 @@ Since an `int` overflow stops the run, what an expression evaluates is part of i
 - In `series {}`, every part of every series expression is computed on every bar, both arms of `?:` and both sides of `and` and `or` included, since an indicator anywhere in a series must see every bar (a function called there still follows the rules above inside its body).
 - In a measure, the same rules hold; a reduction (`cum_mean`, ...) evaluates its argument at every point of the curve and skips the undefined values, and each earlier measure a measure reads is computed once, before the curve is walked.
 - In a universe handler, a cross-sectional reduction (`xs_mean`, `xs_sum`, `xs_count`, `xs_rank`) is computed over every active instrument before its statement runs, whatever the conditions around it: a condition cannot guard what a reduction evaluates ([instruments](instruments.md)).
+  In a universe's series one is computed every period, as every series is, over the instruments with that period's bar.
 
 ## Defined `int` and `bool` state
 
@@ -47,7 +48,7 @@ Assigning a value that may be undefined to one must not compile.
 Every series value is one of:
 - always defined: bar fields other than `open`, literals, arithmetic without `/`;
 - eventually defined: an indicator over such a value, treated as defined once its lookback has passed;
-- maybe undefined: `open`, a division whose divisor is not a provably nonzero literal or parameter, anything under `missing = skip` or `poison` in a universe, every value of an external indicator, and a call of an external function returning `real`.
+- maybe undefined: `open`, a division whose divisor is not a provably nonzero literal or parameter, anything under `missing = skip` or `poison` in a universe, a cross-sectional reduction in a universe's series, every value of an external indicator, and a call of an external function returning `real`.
 
 Only maybe-undefined values carry run-time checks.
 "Treated as defined" is the checker's assumption, not a promise that the value is never NaN ([program structure](program-structure.md), "Lookback and warm-up").
