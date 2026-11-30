@@ -42,7 +42,7 @@ A universe with `on_open` or `on_close` asks the library's `atl::strategy::Sessi
 On the opening slice it runs `on_open` before the slice's bars enter the series; on the closing slice, `on_close` after they do; a point at the open (a daily bar stamped at the open) enters no series.
 
 A universe whose series read a cross-sectional reduction keeps what is shared by every instrument in the struct itself, not in the instruments' lanes: the shared values, their windows and indicators are members, reset by `setup()`.
-Each period it computes the values that read only literals and parameters, each instrument's values of depth 0, then for each depth the reductions in one pass over the instruments with that period's bar, the shared values and each instrument's values of that depth; a rank sorts its members.
+Each period it computes the pure expressions of literals and parameters (`p * 2`; a lag or window over them, such as `lag(p, 1)`, is each instrument's), each instrument's values of depth 0, then for each depth the reductions in one pass over the instruments with that period's bar, the shared values and each instrument's values of that depth; a rank sorts its members.
 A universe without one is generated as before.
 
 Each handler call submits at most one `TargetPosition` per instrument: the last target it stated, in whole shares, with the struct's name in lower case as the tag.

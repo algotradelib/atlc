@@ -17,9 +17,9 @@ Handlers: `on_start`, `on_bar`, `on_fill`, `on_stop` ([program structure](progra
 
 ## A universe: `universe {}`
 
-- The same program runs for every instrument the run gives (or the ones `[instruments]` selects); series and state are per instrument.
+- The same program runs for every instrument the run gives (or the ones `[instruments]` selects); state is per instrument, and so is every series except the shared values a series reduction makes, which have one history for the universe ("Cross-sectional values in series" below).
 - Cross-sectional operators combine instruments at one moment, over the values that are defined: `xs_mean(x)`, `xs_sum(x)`, `xs_count(x)`, `xs_rank(x)`.
-  In a handler they combine every instrument that has that period's bar and is past its warm-up, and are allowed only at the top level, never under `if` or `for`; in `series {}`, see "Cross-sectional values in series" below.
+  In a handler they combine the active instruments, those the handler runs for (that period's bar, past the warm-up, in `on_open` an opening price, and a holding that can be read when the program reads `held`), and are allowed only at the top level, never under `if` or `for`; in `series {}`, see "Cross-sectional values in series" below.
   A statement's reductions are computed, over every active instrument, before the statement runs on any of them, whatever the conditions around them (`c ? xs_sum(x) : keep`, `c and xs_mean(x) > 0`): a condition cannot guard what a reduction evaluates, so an `int` overflow in its argument stops the run even where no instrument takes that arm.
 - Each top-level statement of a handler runs across every instrument before the next statement.
 - `periods` counts every period so far (a point at the open is none); `bars` counts this instrument's periods (see below).
@@ -50,7 +50,7 @@ The checker infers each series' kind; nothing is declared:
 - A reduction is one level deeper than its argument (a rank, then a sum over the top k is two): each period computes the reductions of each depth over the values of the depths before, so a sum over the top k reads the same period's ranks.
 - Clocks: a shared value moves once per period delivered to the universe (a slice; a point at the open moves nothing); a per-instrument value moves on its instrument's clock (above, "Missing bars").
   Under `restart` an instrument without this period's bar keeps every value, ranks included, and its windows do not move; under `skip` and `poison` it takes an undefined rank and its later values move with the period.
-- Series stay computed every period, conditions around a reduction included; the handlers run after every depth, and read a shared value like any series.
+- Series stay computed every period, conditions around a reduction included; `on_bar` and `on_close` run after the last depth, `on_open` before the opening bar enters any series (so it reads the last period's values), and each reads a shared value like any series.
 
 ## Session handlers: `on_open` and `on_close`
 
