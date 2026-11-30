@@ -40,7 +40,8 @@ indicator mean_sd(real x, int n) {
   Since `skip` computes them again on a step whose input is missing, a `real` argument read in a value may be undefined there, as in a handler: a condition on it is undefined, and `defined(x)` tests it.
 - `warmup n;` states the periods before the first value; `w.count` is the number of valid (not missing) tuples in the window.
 - An indicator may be called only in `series {}`; its lookback and definedness are inferred, with the checks that apply to built-ins.
-- Identical calls share one instance; under `atlc build --share off`, only calls whose inputs are the same series (bar fields, values of `data {}`, declared series, cross-sectional reductions in a universe's series): there an expression written in each call is computed once per call ([the generated C++](generated-code.md)).
+- Identical calls share one instance: calls with the same series inputs in the same order, the same fixed arguments and the same missing-value policy.
+  Under `atlc build --share off` an input is the same only when it is one series: a bar field, a value of `data {}`, a declared series or a cross-sectional reduction in a universe's series (one even when written in each call); any other expression written in each call (`close * 2`, `xs_sum(x) + 1`) is computed once per call, so those calls do not share ([the generated C++](generated-code.md)).
 - In a universe, a call over values shared by every instrument (cross-sectional values in series) is one instance for the program, and moves once per period; a call with any per-instrument input is one instance per instrument ([instruments](instruments.md), "Cross-sectional values in series").
 
 Not available yet: arrays, `w.ago(k)`, windows of derived values, and an include for a prelude of indicators written in atls.
@@ -117,7 +118,7 @@ public:
 - Every value is "maybe undefined" to the checker, since the C++ may return NaN ([types and definedness](types-and-definedness.md)).
 - Missing values ([missing values](missing-values.md)): under `restart`, an undefined input discards the object and the next defined input builds a new one from the call's `int` arguments; under `poison`, the first undefined input after the input's warm-up discards it for good.
   `skip` does not apply, since the window is in C++ (`extern-skip`): a call under a program default of `skip` must state `missing = restart` or `missing = poison`.
-- Identical calls share one object, and a call's values read the same object.
+- Identical calls share one object, by the same rule as an atls indicator's (inputs in order, fixed arguments, missing-value policy, and under `--share off` the same series as inputs), and a call's values read the same object.
 - `--indicators` and the arithmetic table do not apply to user code ([types and definedness](types-and-definedness.md), "Arithmetic").
 - An external's name and its values' names are used in C++ as written, so none may be a C++ keyword or a spelling C++ reserves (`__` anywhere, or `_` and an uppercase letter first), no external indicator may be named `update`, and no value may be named `update` or as its indicator (`extern-name`).
 
