@@ -74,7 +74,7 @@ impl Checker<'_> {
                     if !self.bare_fields(n, e.span) {
                         return None;
                     }
-                    let class = if f == Field::Open || self.ir.period_clock {
+                    let class = if f.maybe() || self.ir.period_clock {
                         Class::Maybe
                     } else {
                         Class::Always
@@ -344,7 +344,7 @@ impl Checker<'_> {
             ExprKind::Field(obj, field) => {
                 if let Some((Name::Instrument(i), _)) = self.names.get(&obj.name).cloned() {
                     if let Some(f) = field_of(&field.name) {
-                        let class = if f == Field::Open { Class::Maybe } else { Class::Always };
+                        let class = if f.maybe() { Class::Maybe } else { Class::Always };
                         return Some(self.add_node(NodeKind::Field(i, f), Ty::Real, class, CExpr::Num(1.0)));
                     }
                     self.err(
@@ -352,7 +352,7 @@ impl Checker<'_> {
                             Code::NotASeriesField,
                             format!("`{}.{}` is not a series", obj.name, field.name),
                             field.span,
-                            "fields: open, high, low, close, volume",
+                            "fields: open, high, low, close, volume, buy_volume, sell_volume",
                         )
                         .note("an instrument's position, `y.held`, is read in handlers"),
                     );

@@ -31,6 +31,10 @@ pub enum Field {
     Low,
     Close,
     Volume,
+    /// Buyer-initiated volume, from a trade stream.
+    BuyVolume,
+    /// Seller-initiated volume, from a trade stream.
+    SellVolume,
 }
 
 impl Field {
@@ -41,7 +45,19 @@ impl Field {
             Field::Low => "low",
             Field::Close => "close",
             Field::Volume => "volume",
+            Field::BuyVolume => "buy_volume",
+            Field::SellVolume => "sell_volume",
         }
+    }
+
+    /// Whether a bar may lack it: `open`, and the trade flow.
+    pub fn maybe(self) -> bool {
+        matches!(self, Field::Open | Field::BuyVolume | Field::SellVolume)
+    }
+
+    /// Whether it comes from the event's trade flow rather than the bar.
+    pub fn flow(self) -> bool {
+        matches!(self, Field::BuyVolume | Field::SellVolume)
     }
 }
 

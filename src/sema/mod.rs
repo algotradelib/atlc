@@ -128,6 +128,8 @@ fn field_of(name: &str) -> Option<Field> {
         "low" => Field::Low,
         "close" => Field::Close,
         "volume" => Field::Volume,
+        "buy_volume" => Field::BuyVolume,
+        "sell_volume" => Field::SellVolume,
         _ => return None,
     })
 }

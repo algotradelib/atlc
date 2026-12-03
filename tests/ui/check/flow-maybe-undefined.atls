@@ -1,0 +1,4 @@
+on_bar {
+  bool up = buy_volume > sell_volume;
+  target(up ? 100 : 0);
+}

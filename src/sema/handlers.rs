@@ -519,7 +519,7 @@ impl Checker<'_> {
                         );
                         return None;
                     }
-                    let class = if f == Field::Open || self.ir.period_clock {
+                    let class = if f.maybe() || self.ir.period_clock {
                         Class::Maybe
                     } else {
                         Class::Always
@@ -528,7 +528,7 @@ impl Checker<'_> {
                     self.reads.push((k, id));
                     // With a period clock a missing period is a row of undefined values, but handlers run
                     // only for instruments that have this period's bar, so its fields are defined there.
-                    return Some(self.refine(Self::h(HKind::Node(id), Ty::Real, f == Field::Open)));
+                    return Some(self.refine(Self::h(HKind::Node(id), Ty::Real, f.maybe())));
                 }
                 match self.names.get(n).cloned() {
                     Some((Name::Poisoned, _)) => None,
@@ -708,7 +708,7 @@ impl Checker<'_> {
                         Code::UnknownField,
                         format!("`{}` has no field `{}`", obj.name, field.name),
                         field.span,
-                        "fields: open, high, low, close, volume, held",
+                        "fields: open, high, low, close, volume, buy_volume, sell_volume, held",
                     ));
                     return None;
                 };
@@ -721,7 +721,7 @@ impl Checker<'_> {
                     ));
                     return None;
                 }
-                let class = if f == Field::Open { Class::Maybe } else { Class::Always };
+                let class = if f.maybe() { Class::Maybe } else { Class::Always };
                 let id = self.add_node(NodeKind::Field(i, f), Ty::Real, class, CExpr::Num(1.0));
                 self.reads.push((k, id));
                 Some(self.refine(Self::h(HKind::Node(id), Ty::Real, class == Class::Maybe)))

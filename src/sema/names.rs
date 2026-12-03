@@ -6,13 +6,14 @@ use crate::frontend::diag::{Code, Diag};
 
 use super::*;
 
+/// The bar fields.
+const FIELDS: [&str; 7] = ["open", "high", "low", "close", "volume", "buy_volume", "sell_volume"];
+
 /// The names no declaration may take: every built-in's, and the language's own.
 pub(super) fn is_reserved(name: &str) -> bool {
     builtins::is_builtin_name(name)
-        || [
-            "open", "high", "low", "close", "volume", "held", "keep", "fill", "lower", "upper", "bars", "periods",
-        ]
-        .contains(&name)
+        || FIELDS.contains(&name)
+        || ["held", "keep", "fill", "lower", "upper", "bars", "periods"].contains(&name)
 }
 
 /// The keywords and alternative tokens of C++20, and `final`, `override`, `import`, `module`.
@@ -118,11 +119,7 @@ impl Checker<'_> {
                 .iter()
                 .filter(|(_, (name, _))| !matches!(name, Name::Measure(_)))
                 .map(|(k, _)| k.clone())
-                .chain(
-                    ["open", "high", "low", "close", "volume", "held", "keep"]
-                        .iter()
-                        .map(|s| s.to_string()),
-                )
+                .chain(FIELDS.iter().chain(&["held", "keep"]).map(|s| s.to_string()))
                 .collect(),
         };
         // Sorted, so that of several names at the same distance the suggestion is always the same one.

@@ -1,0 +1,14 @@
+// Signed trade volume: long while buyers lead, flat while sellers do; a minute without flow changes nothing.
+params {
+  real<lower=0> entry = 0.2;
+}
+series {
+  real imbalance = (buy_volume - sell_volume) / volume;
+}
+on_bar {
+  if (imbalance > entry) {
+    target(1);
+  } else if (imbalance < -entry) {
+    target(0);
+  }
+}

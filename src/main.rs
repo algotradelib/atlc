@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use atlc::backend::{self, Indicators};
 use atlc::frontend::diag::{self, Diag, json_string};
-use atlc::ir::{Ir, Mode};
+use atlc::ir::{Ir, Mode, NodeKind};
 
 const USAGE: &str = "usage: atlc <command> [arguments]
 
@@ -242,8 +242,14 @@ fn program_json(path: &std::path::Path, name: &str, ir: &Ir) -> String {
         .iter()
         .map(|m| format!("{{\"name\":{},\"type\":\"real\"}}", json_string(&m.name)))
         .collect();
+    // A computed read of `buy_volume` or `sell_volume`: an unread series does not count.
+    let flow = ir
+        .nodes
+        .iter()
+        .zip(&ir.live)
+        .any(|(n, live)| *live && matches!(n.kind, NodeKind::Field(_, f) if f.flow()));
     format!(
-        "{{\"path\":{},\"struct\":{},\"mode\":\"{mode}\",\"instruments\":[{}],\"session\":{},\"params\":[{}],\"data\":[{}],\"measures\":[{}]}}",
+        "{{\"path\":{},\"struct\":{},\"mode\":\"{mode}\",\"instruments\":[{}],\"session\":{},\"flow\":{flow},\"params\":[{}],\"data\":[{}],\"measures\":[{}]}}",
         json_string(&path.display().to_string()),
         json_string(name),
         instruments.join(","),

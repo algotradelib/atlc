@@ -54,6 +54,7 @@ fn expected_headers() {
         ),
         ("measures", "Measures", Indicators::Incremental),
         ("xs-series-rank", "XsSeriesRank", Indicators::Incremental),
+        ("flow", "Flow", Indicators::Incremental),
     ];
     let bless = std::env::var_os("BLESS").is_some();
     let mut failed = vec![];

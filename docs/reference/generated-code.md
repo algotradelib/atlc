@@ -38,6 +38,8 @@ A program with `data {}` also states `using data_type = atls::DataRecord;` and `
 - any other record, or a `name_` outside `data {}`, throws `std::invalid_argument`, so a run stops rather than drop a value;
 - `setup()` (and so `set`) forgets every value received.
 
+`buy_volume` and `sell_volume` read the event's `flow_` (`atl::TradeFlow`, its `buy_` and `sell_`), and are NaN when it is empty or its `unknown_` is not zero; only a program that reads them names `flow_`, so only it needs an algotradelib with `BarEvent::flow_`.
+
 A universe with `on_open` or `on_close` asks the library's `atl::strategy::SessionEdges` which slice opens its session and which closes it, by the runner's session window (`ctx.session()`).
 On the opening slice it runs `on_open` before the slice's bars enter the series; on the closing slice, `on_close` after they do; a point at the open (a daily bar stamped at the open) enters no series.
 
@@ -98,12 +100,12 @@ How a limit fills, and when it expires, is up to the runner; [cmdatl's run setti
 
 ## The program's facts
 
-`atlc check FILE.atls --info` gives a tool what it needs to drive a program's header before building it: the struct's name, the mode, the instruments, whether it has session handlers, the parameters, the data values and the measures.
+`atlc check FILE.atls --info` gives a tool what it needs to drive a program's header before building it: the struct's name, the mode, the instruments, whether it has session handlers, whether it reads trade flow, the parameters, the data values and the measures.
 It prints exactly one JSON object on one line of standard output, whatever happened, and nothing on standard error:
 
 ```json
 {"atlc_info":1,"status":"ok","atlc":"0.0.0-9000",
- "program":{"path":"/abs/pairs.atls","struct":"Pairs","mode":"named","instruments":["y","x"],"session":false,
+ "program":{"path":"/abs/pairs.atls","struct":"Pairs","mode":"named","instruments":["y","x"],"session":false,"flow":false,
             "params":[{"name":"lookback","type":"int"},{"name":"entry","type":"real"},{"name":"short","type":"bool"}],
             "data":[],"measures":[]},
  "diagnostics":[]}
@@ -120,6 +122,7 @@ It prints exactly one JSON object on one line of standard output, whatever happe
 | `program.mode` | `"single"`, `"named"` or `"universe"` | the struct's `atls_mode` |
 | `program.instruments` | array of strings | the names of `instruments {}`, in order; empty for the other modes |
 | `program.session` | boolean | whether the program has `on_open` or `on_close` (the struct's `atls_session`) |
+| `program.flow` | boolean | whether a computed value reads `buy_volume` or `sell_volume`: the run needs a trade stream, and a replay has no flow |
 | `program.params` | array | each parameter's `name` and `type` (`"int"`, `"real"` or `"bool"`), in declaration order |
 | `program.data` | array | each value of `data {}`, its `name` and `type` (`"real"`), in declaration order (a record's `name_`) |
 | `program.measures` | array | each measure of `measures {}`, its `name` and `type` (`"real"`), in declaration order (the struct's `measure_NAME` functions) |

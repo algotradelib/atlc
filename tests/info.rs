@@ -64,6 +64,7 @@ fn info_in(cwd: &Path, args: &[&str]) -> (i32, Json) {
                 "mode",
                 "instruments",
                 "session",
+                "flow",
                 "params",
                 "data",
                 "measures"
@@ -151,6 +152,9 @@ fn a_single_instrument_program() {
         [("lookback", "int"), ("entry", "real"), ("flag", "bool")].map(|(n, t)| (n.to_string(), t.to_string()))
     );
     assert!(v.get("diagnostics").arr().is_empty());
+    assert_eq!(p.get("flow"), &Json::Bool(false));
+    let (code, v) = info(&["tests/generated/programs/flow.atls"]);
+    assert_eq!((code, v.get("program").get("flow")), (0, &Json::Bool(true)));
 }
 
 #[test]

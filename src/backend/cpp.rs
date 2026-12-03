@@ -423,9 +423,10 @@ impl<'a> Printer<'a> {
             return format!("s_{}", name);
         }
         match &self.ir.nodes[i].kind {
+            // No `_` inside a field's part: `x.buy_volume` and `x_buy.volume` must not meet.
             NodeKind::Field(k, f) => match &self.ir.mode {
-                Mode::Named(names) => format!("f_{}_{}", names[*k], f.name()),
-                _ => format!("f_{}", f.name()),
+                Mode::Named(names) => format!("f_{}_{}", names[*k], f.name().replace('_', "")),
+                _ => format!("f_{}", f.name().replace('_', "")),
             },
             NodeKind::Data(k) => format!("d_{}", self.ir.data[*k]),
             _ => format!("n{}", i),
@@ -1117,6 +1118,18 @@ impl<'a> Printer<'a> {
 
     /// The source of a bar field, by mode.
     fn field_code(&self, k: usize, f: Field) -> String {
+        if f.flow() {
+            // Defined only where the trades proved the minute and every trade had a side.
+            let (guard, ev) = match &self.ir.mode {
+                _ if self.lane && self.ir.period_clock => ("bar != nullptr && ", "bar->".to_string()),
+                Mode::Named(_) => ("", format!("bar_{}->", self.inst_name(k))),
+                _ => ("", "bar.".to_string()),
+            };
+            let side = if f == Field::BuyVolume { "buy_" } else { "sell_" };
+            return format!(
+                "{guard}{ev}flow_ && {ev}flow_->unknown_.coefficient() == 0 ? atls::ops::to_double({ev}flow_->{side}) : atls::ops::NaN"
+            );
+        }
         if self.lane && self.ir.period_clock {
             // A period without this instrument's bar is a row of undefined values.
             return if f == Field::Open {
