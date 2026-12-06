@@ -1,4 +1,4 @@
-# What every C++ test target of the project shares: C++17, the installed algotradelib, floating-point
+# What every C++ test target of the project shares: C++17, the installed algotradelib, Eigen, floating-point
 # contraction off (the runtime and the generated headers turn it off with a pragma on Clang; GCC and MSVC
 # need a flag), warnings, and AddressSanitizer with UndefinedBehaviorSanitizer when ATLC_SANITIZE is on.
 
@@ -13,8 +13,27 @@ option(ATLC_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer
 
 find_package(algotradelib CONFIG REQUIRED)
 
-# Whether this algotradelib declares backtest::MeasureInput, which `measures {}` reads (only with Eigen): the tests of
-# measures are built only where it does, and otherwise say so with ATLC_PENDING_MEASURES, which tests/cpp.rs prints.
+# Eigen, for `--indicators naive` (roll_ols) and the tests' own C++: an installed Eigen, else Eigen 3.4.1 fetched. No
+# version is asked: Eigen 5's config refuses a request for 3.x. Only the sources are fetched; Eigen's own CMake project
+# (tests, BLAS and Fortran probes) is not run.
+find_package(Eigen3 CONFIG QUIET)
+if(NOT TARGET Eigen3::Eigen)
+  if(CMAKE_VERSION VERSION_LESS 3.24)
+    message(FATAL_ERROR "No Eigen found, and fetching it needs CMake 3.24 or newer: install Eigen and add its prefix to CMAKE_PREFIX_PATH")
+  endif()
+  include(FetchContent)
+  FetchContent_Declare(eigen3
+    URL https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
+    URL_HASH SHA256=b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2
+    DOWNLOAD_EXTRACT_TIMESTAMP ON
+    SOURCE_SUBDIR no-cmake-project)
+  FetchContent_MakeAvailable(eigen3)
+  add_library(Eigen3::Eigen INTERFACE IMPORTED)
+  set_target_properties(Eigen3::Eigen PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${eigen3_SOURCE_DIR}")
+endif()
+
+# Whether this algotradelib declares backtest::MeasureInput, which `measures {}` reads: the tests of measures are
+# built only where it does, and otherwise say so with ATLC_PENDING_MEASURES, which tests/cpp.rs prints.
 include(CheckCXXSourceCompiles)
 set(CMAKE_REQUIRED_LIBRARIES algotradelib::algotradelib)
 check_cxx_source_compiles(
@@ -25,7 +44,7 @@ set(ATLC_PENDING_MEASURES "ATLC_PENDING: this algotradelib has no backtest::Meas
 
 # Adds the flags above to `target`.
 function(atlc_test_target target)
-  target_link_libraries(${target} PRIVATE algotradelib::algotradelib)
+  target_link_libraries(${target} PRIVATE algotradelib::algotradelib Eigen3::Eigen)
   target_compile_options(${target} PRIVATE
     $<$<CXX_COMPILER_ID:GNU>:-ffp-contract=off>
     $<$<CXX_COMPILER_ID:MSVC>:/fp:precise /W4>

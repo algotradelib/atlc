@@ -75,7 +75,7 @@ A program with `measures {}` also states one static function per measure, in dec
 Each call computes the earlier measures it reads once each, before the curve is walked, and each of those computes its own the same way: nothing is shared between calls or between paths, so a measure shared further up a chain (one that two others read, both read by a third) is computed once for each path to it.
 A measure costs one walk of the curve per reduction it and those earlier measures state (two for `cum_stdev`), linear in the curve's length.
 An exception from a measure (an `int` overflow, the user's C++) leaves the function, as one from a handler leaves the run.
-The header then includes `atls/measures.hpp`, which needs an algotradelib built with Eigen ("The runtime", below).
+The header then includes `atls/measures.hpp`, which needs an algotradelib that declares `MeasureInput` ("The runtime", below).
 
 ### Limit orders
 
@@ -163,8 +163,8 @@ The first line of a generated header names the `atlc` that wrote it.
 
 The runtime includes algotradelib's `strategy` headers.
 `atlc` runs no strategy: [cmdatl](https://github.com/algotradelib/cmdatl) backtests and runs generated strategies from the command line, and a project's own `main` compiles them as below ("Compiling exported strategies"), with cmdatl's installed `cmdatl/replay/` headers if it wants cmdatl's data loaders and report.
-`--indicators naive` solves `roll_ols` with Eigen, so it needs an algotradelib built with Eigen (`ATL_USE_EIGEN=ON`, the default); without it, such a strategy fails to compile with a message saying so.
-So does a program with `measures {}`: `atls/measures.hpp` includes algotradelib's `backtest` headers, which declare `MeasureInput` only with Eigen, and stops with an `#error` saying so without it.
+`--indicators naive` solves `roll_ols` with Eigen, so it needs `<Eigen/Dense>` on the include path (linking `Eigen3::Eigen` puts it there); without it, such a strategy fails to compile with a message saying so.
+A program with `measures {}` needs algotradelib's `backtest::MeasureInput`: `atls/measures.hpp` includes algotradelib's `backtest` headers, and without it the compiler says `MeasureInput` is unknown.
 
 ## Compiling exported strategies
 
@@ -180,6 +180,8 @@ target_compile_options(backtest PRIVATE
   $<$<CXX_COMPILER_ID:GNU>:-ffp-contract=off>
   $<$<CXX_COMPILER_ID:MSVC>:/fp:precise>)
 ```
+
+Only a strategy generated with `--indicators naive` that uses `roll_ols`, or external C++ that includes Eigen, also needs `find_package(Eigen3 CONFIG REQUIRED)` and `Eigen3::Eigen` in `target_link_libraries`.
 
 Floating-point contraction must stay off ([types and definedness](types-and-definedness.md), "Arithmetic"):
 - Clang: nothing to set; the runtime and every generated function turn it off with a pragma;

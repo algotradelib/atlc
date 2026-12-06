@@ -2,10 +2,6 @@
 
 #include "./ops.hpp"
 
-#if !defined(ATL_HAS_EIGEN)
-#error "atls/measures.hpp: a program with measures {} needs an algotradelib built with Eigen (ATL_USE_EIGEN=ON)"
-#endif
-
 #include <algotradelib/backtest>
 
 #include <cmath>

@@ -2,8 +2,8 @@
 //! strategies replayed in the library's backtester (`tests/generated/`), and the differential gate against
 //! hand-written strategies (`tests/gate/`).
 //!
-//! They need CMake, a C++17 compiler, Catch2 3 and an algotradelib installed with its CMake package (built with
-//! Eigen), whose prefix `ATLC_TEST_PREFIX` names; without it they pass with a message and run nothing.
+//! They need CMake, a C++17 compiler, Catch2 3, an algotradelib installed with its CMake package and Eigen, whose
+//! prefixes `ATLC_TEST_PREFIX` names; without it they pass with a message and run nothing.
 //! `ATLC_TEST_SANITIZE=1` builds and runs everything a second time with AddressSanitizer and
 //! UndefinedBehaviorSanitizer (Clang or GCC). The tests of measures need an algotradelib that declares
 //! `backtest::MeasureInput`; against one that does not, CMake leaves them out and the test says they are pending.

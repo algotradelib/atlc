@@ -10,7 +10,7 @@
 | `atls/orders.hpp` | The target rule and its pricing |
 | `atls/data.hpp` | The record and the tape of `data {}` |
 | `atls/universe.hpp` | One single-instrument strategy run over several instruments |
-| `atls/measures.hpp` | The points of a finished replay's equity curve and the reductions of `measures {}`; it needs algotradelib built with Eigen |
+| `atls/measures.hpp` | The points of a finished replay's equity curve and the reductions of `measures {}`; it needs algotradelib's `backtest::MeasureInput` |
 
 They are plain hand-written files: `atlc` compiles them into its binary, so it carries the runtime it generates code for, and `atlc build --emit-runtime DIR` writes them into `DIR/atls/` as they are.
 A project copies that whole directory: generated code includes `atls/ops.hpp`, and it includes its parts by their paths beside it.
@@ -19,7 +19,7 @@ They need algotradelib and a C++17 compiler, with floating-point contraction off
 
 ## Tests
 
-`tests/` holds the runtime's own tests (Catch2 3), against an installed algotradelib built with Eigen:
+`tests/` holds the runtime's own tests (Catch2 3), against an installed algotradelib and Eigen (an installed one found by CMake, else fetched):
 
 ```sh
 cmake -S runtime/tests -B build/runtime -DCMAKE_PREFIX_PATH=<algotradelib prefix>

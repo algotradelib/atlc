@@ -9,8 +9,10 @@
 #include <type_traits>
 #include <vector>
 
-#if defined(ATL_HAS_EIGEN)
+// Eigen is used when the build puts it on the include path (linking Eigen3::Eigen does), not when algotradelib does.
+#if __has_include(<Eigen/Dense>)
 #include <Eigen/Dense>
+#define ATLS_HAS_EIGEN 1
 #endif
 
 /**
@@ -760,7 +762,7 @@ struct OlsSums {
   double sxy_{0};
 };
 
-#if defined(ATL_HAS_EIGEN)
+#if defined(ATLS_HAS_EIGEN)
 /**
  * @brief `roll_ols(y, x, n)` with `--indicators naive`: the normal equations of [x, 1] solved again on every window
  *   by Eigen's LLT; one solve gives the slope and the intercept.
@@ -848,7 +850,7 @@ template <class T = void>
 struct OlsLlt {
   static_assert(
     !std::is_same<T, T>::value,
-    "--indicators naive solves roll_ols with Eigen: use an algotradelib built with ATL_USE_EIGEN=ON"
+    "--indicators naive solves roll_ols with Eigen: link Eigen (find_package(Eigen3) and Eigen3::Eigen)"
   );
 };
 #endif
