@@ -352,7 +352,7 @@ impl Checker<'_> {
                             Code::NotASeriesField,
                             format!("`{}.{}` is not a series", obj.name, field.name),
                             field.span,
-                            "fields: open, high, low, close, volume, buy_volume, sell_volume",
+                            "fields: open, high, low, close, volume, buy_volume, sell_volume, bid_price, bid_quantity, ask_price, ask_quantity",
                         )
                         .note("an instrument's position, `y.held`, is read in handlers"),
                     );

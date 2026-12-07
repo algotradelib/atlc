@@ -35,6 +35,14 @@ pub enum Field {
     BuyVolume,
     /// Seller-initiated volume, from a trade stream.
     SellVolume,
+    /// The best bid's price at the bar's end, from a book stream.
+    BidPrice,
+    /// The best bid's quantity at the bar's end, from a book stream.
+    BidQuantity,
+    /// The best offer's price at the bar's end, from a book stream.
+    AskPrice,
+    /// The best offer's quantity at the bar's end, from a book stream.
+    AskQuantity,
 }
 
 impl Field {
@@ -47,17 +55,29 @@ impl Field {
             Field::Volume => "volume",
             Field::BuyVolume => "buy_volume",
             Field::SellVolume => "sell_volume",
+            Field::BidPrice => "bid_price",
+            Field::BidQuantity => "bid_quantity",
+            Field::AskPrice => "ask_price",
+            Field::AskQuantity => "ask_quantity",
         }
     }
 
-    /// Whether a bar may lack it: `open`, and the trade flow.
+    /// Whether a bar may lack it: `open`, the trade flow and the top of the book.
     pub fn maybe(self) -> bool {
-        matches!(self, Field::Open | Field::BuyVolume | Field::SellVolume)
+        self == Field::Open || self.flow() || self.book()
     }
 
     /// Whether it comes from the event's trade flow rather than the bar.
     pub fn flow(self) -> bool {
         matches!(self, Field::BuyVolume | Field::SellVolume)
+    }
+
+    /// Whether it comes from the event's top of the book rather than the bar.
+    pub fn book(self) -> bool {
+        matches!(
+            self,
+            Field::BidPrice | Field::BidQuantity | Field::AskPrice | Field::AskQuantity
+        )
     }
 }
 
@@ -465,6 +485,16 @@ pub struct Ir {
     pub indicators: Vec<IndIr>,
     /// The measures of `measures {}`, in order.
     pub measures: Vec<Measure>,
+}
+
+impl Ir {
+    /// Whether a computed value reads a book field (`bid_price` and the like): an unread series does not count.
+    pub fn reads_book(&self) -> bool {
+        self.nodes
+            .iter()
+            .zip(&self.live)
+            .any(|(n, live)| *live && matches!(n.kind, NodeKind::Field(_, f) if f.book()))
+    }
 }
 
 impl Default for Ir {

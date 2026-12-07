@@ -130,6 +130,10 @@ fn field_of(name: &str) -> Option<Field> {
         "volume" => Field::Volume,
         "buy_volume" => Field::BuyVolume,
         "sell_volume" => Field::SellVolume,
+        "bid_price" => Field::BidPrice,
+        "bid_quantity" => Field::BidQuantity,
+        "ask_price" => Field::AskPrice,
+        "ask_quantity" => Field::AskQuantity,
         _ => return None,
     })
 }

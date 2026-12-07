@@ -2,6 +2,6 @@ error[not-a-series-field]: `y.held` is not a series
  --> tests/ui/check/not-a-series-field.atls:3:14
   |
 3 |   real h = y.held;
-  |              ^^^^ fields: open, high, low, close, volume, buy_volume, sell_volume
+  |              ^^^^ fields: open, high, low, close, volume, buy_volume, sell_volume, bid_price, bid_quantity, ask_price, ask_quantity
   = an instrument's position, `y.held`, is read in handlers
 

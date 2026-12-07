@@ -708,7 +708,7 @@ impl Checker<'_> {
                         Code::UnknownField,
                         format!("`{}` has no field `{}`", obj.name, field.name),
                         field.span,
-                        "fields: open, high, low, close, volume, buy_volume, sell_volume, held",
+                        "fields: open, high, low, close, volume, buy_volume, sell_volume, bid_price, bid_quantity, ask_price, ask_quantity, held",
                     ));
                     return None;
                 };

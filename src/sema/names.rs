@@ -7,7 +7,19 @@ use crate::frontend::diag::{Code, Diag};
 use super::*;
 
 /// The bar fields.
-const FIELDS: [&str; 7] = ["open", "high", "low", "close", "volume", "buy_volume", "sell_volume"];
+const FIELDS: [&str; 11] = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "buy_volume",
+    "sell_volume",
+    "bid_price",
+    "bid_quantity",
+    "ask_price",
+    "ask_quantity",
+];
 
 /// The names no declaration may take: every built-in's, and the language's own.
 pub(super) fn is_reserved(name: &str) -> bool {

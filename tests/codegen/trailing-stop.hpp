@@ -20,6 +20,7 @@ struct TrailingStop {
   /** Series keep their own lookback, so the runner keeps no bar history. */
   static constexpr bool reads_bar_history = false;
 
+  static constexpr bool reads_top_of_book = false;
   /** How the program sees instruments, for a runner: single, named or universe. */
   static constexpr const char* atls_mode = "single";
   /** Whether the program has `on_open` or `on_close`, run on the bars that open and close each session. */

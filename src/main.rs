@@ -248,8 +248,10 @@ fn program_json(path: &std::path::Path, name: &str, ir: &Ir) -> String {
         .iter()
         .zip(&ir.live)
         .any(|(n, live)| *live && matches!(n.kind, NodeKind::Field(_, f) if f.flow()));
+    // The same predicate as the struct's `reads_top_of_book`.
+    let book = ir.reads_book();
     format!(
-        "{{\"path\":{},\"struct\":{},\"mode\":\"{mode}\",\"instruments\":[{}],\"session\":{},\"flow\":{flow},\"params\":[{}],\"data\":[{}],\"measures\":[{}]}}",
+        "{{\"path\":{},\"struct\":{},\"mode\":\"{mode}\",\"instruments\":[{}],\"session\":{},\"flow\":{flow},\"book\":{book},\"params\":[{}],\"data\":[{}],\"measures\":[{}]}}",
         json_string(&path.display().to_string()),
         json_string(name),
         instruments.join(","),

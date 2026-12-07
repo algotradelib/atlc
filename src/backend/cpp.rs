@@ -1130,6 +1130,18 @@ impl<'a> Printer<'a> {
                 "{guard}{ev}flow_ && {ev}flow_->unknown_.coefficient() == 0 ? atls::ops::to_double({ev}flow_->{side}) : atls::ops::NaN"
             );
         }
+        if f.book() {
+            // Defined only where the bar carries a top and the top has this side.
+            let (guard, ev) = match &self.ir.mode {
+                _ if self.lane && self.ir.period_clock => ("bar != nullptr && ", "bar->".to_string()),
+                Mode::Named(_) => ("", format!("bar_{}->", self.inst_name(k))),
+                _ => ("", "bar.".to_string()),
+            };
+            let member = format!("{}_", f.name());
+            return format!(
+                "{guard}{ev}top_of_book_ && {ev}top_of_book_->{member} ? atls::ops::to_double(*{ev}top_of_book_->{member}) : atls::ops::NaN"
+            );
+        }
         if self.lane && self.ir.period_clock {
             // A period without this instrument's bar is a row of undefined values.
             return if f == Field::Open {
@@ -1567,6 +1579,10 @@ impl<'a> Printer<'a> {
             self.line(1, "static constexpr bool reads_bar_history = false;");
             self.line(0, "");
         }
+        self.line(
+            1,
+            &format!("static constexpr bool reads_top_of_book = {};", ir.reads_book()),
+        );
         let mode = match &ir.mode {
             Mode::Single => "single",
             Mode::Named(_) => "named",
