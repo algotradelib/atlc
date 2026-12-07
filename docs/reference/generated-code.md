@@ -40,6 +40,9 @@ A program with `data {}` also states `using data_type = atls::DataRecord;` and `
 
 `buy_volume` and `sell_volume` read the event's `flow_` (`atl::TradeFlow`, its `buy_` and `sell_`), and are NaN when it is empty or its `unknown_` is not zero; only a program that reads them names `flow_`, so only it needs an algotradelib with `BarEvent::flow_`.
 
+`bid_price`, `bid_quantity`, `ask_price` and `ask_quantity` read the event's `top_of_book_` (`atl::TopOfBook`, its `bid_price_` and the like), and are NaN when it is empty or lacks that member; only a program that reads them names `top_of_book_`, so only it needs an algotradelib with `BarEvent::top_of_book_`.
+Every struct states the library's `static constexpr bool reads_top_of_book`, true exactly when a computed value reads one of the four: the library then refuses a live bar until books are said to come, a live source without a book stream does not compile, and a backtest without books is refused unless asked to run with the fields undefined.
+
 A universe with `on_open` or `on_close` asks the library's `atl::strategy::SessionEdges` which slice opens its session and which closes it, by the runner's session window (`ctx.session()`).
 On the opening slice it runs `on_open` before the slice's bars enter the series; on the closing slice, `on_close` after they do; a point at the open (a daily bar stamped at the open) enters no series.
 
@@ -67,7 +70,7 @@ Parameters are run-time fields, so one compiled header runs every point of a tun
 An `int` result that does not fit in 64 bits throws `std::overflow_error` from the handler, constructor or `set` that computes it ([types and definedness](types-and-definedness.md), "Types"); the exception leaves the runner's loop, so the run stops.
 
 For a runner, the struct also states `warmup_bars()`, the history requested by a live runner, including the newest decision bar ([program structure](program-structure.md), "Lookback and warm-up"); it may exceed the gate, the bars before the handlers run, which is internal to the struct.
-It also states `atls_mode` (`"single"`, `"named"` or `"universe"`), `atls_session`, `atls_instruments()`, `atls_params()`, `atls_reads_data` (whether it has `data {}`) and `atls_data()` (its names, in order; empty without it).
+It also states `atls_mode` (`"single"`, `"named"` or `"universe"`), `atls_session`, `atls_instruments()`, `atls_params()`, `atls_reads_data` (whether it has `data {}`) and `atls_data()` (its names, in order; empty without it), and the library's `reads_top_of_book`.
 `atls_on_open` and `atls_on_close` state whether the program has each; a program with either also states `session_opens()` and `session_closes()`, the sessions a bar has opened and closed so far, so a runner can refuse a run that met none, and `session_outside_bars()`, the bars wholly before a session's open or after its close (pre-market or after-hours data, which still enter the series).
 
 A program with `measures {}` also states one static function per measure, in declaration order: `static double measure_NAME(const atl::backtest::MeasureInput& in)` (`atl` is `algotradelib`).
@@ -100,12 +103,12 @@ How a limit fills, and when it expires, is up to the runner; [cmdatl's run setti
 
 ## The program's facts
 
-`atlc check FILE.atls --info` gives a tool what it needs to drive a program's header before building it: the struct's name, the mode, the instruments, whether it has session handlers, whether it reads trade flow, the parameters, the data values and the measures.
+`atlc check FILE.atls --info` gives a tool what it needs to drive a program's header before building it: the struct's name, the mode, the instruments, whether it has session handlers, whether it reads trade flow, whether it reads the top of the book, the parameters, the data values and the measures.
 It prints exactly one JSON object on one line of standard output, whatever happened, and nothing on standard error:
 
 ```json
 {"atlc_info":1,"status":"ok","atlc":"0.0.0-9000",
- "program":{"path":"/abs/pairs.atls","struct":"Pairs","mode":"named","instruments":["y","x"],"session":false,"flow":false,
+ "program":{"path":"/abs/pairs.atls","struct":"Pairs","mode":"named","instruments":["y","x"],"session":false,"flow":false,"book":false,
             "params":[{"name":"lookback","type":"int"},{"name":"entry","type":"real"},{"name":"short","type":"bool"}],
             "data":[],"measures":[]},
  "diagnostics":[]}
@@ -123,6 +126,7 @@ It prints exactly one JSON object on one line of standard output, whatever happe
 | `program.instruments` | array of strings | the names of `instruments {}`, in order; empty for the other modes |
 | `program.session` | boolean | whether the program has `on_open` or `on_close` (the struct's `atls_session`) |
 | `program.flow` | boolean | whether a computed value reads `buy_volume` or `sell_volume`: the run needs a trade stream, and a replay has no flow |
+| `program.book` | boolean | whether a computed value reads `bid_price`, `bid_quantity`, `ask_price` or `ask_quantity` (the struct's `reads_top_of_book`): the run needs a book stream, and a replay needs recorded books |
 | `program.params` | array | each parameter's `name` and `type` (`"int"`, `"real"` or `"bool"`), in declaration order |
 | `program.data` | array | each value of `data {}`, its `name` and `type` (`"real"`), in declaration order (a record's `name_`) |
 | `program.measures` | array | each measure of `measures {}`, its `name` and `type` (`"real"`), in declaration order (the struct's `measure_NAME` functions) |

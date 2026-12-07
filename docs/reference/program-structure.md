@@ -11,10 +11,15 @@ Each block kind appears at most once, except `indicator`, which appears once per
   A default outside its bounds must not compile; a value given at run time outside its bounds is refused when the strategy is built.
   Parameters are run-time values: changing one does not recompile.
 - `series {}`: `real` or `bool` declarations (not `int`), recomputed every period, in dependency order.
-  A series reads bar fields (`open high low close volume buy_volume sell_volume`), values of `data {}`, parameters and earlier series; it must not read `state` or `held`.
+  A series reads bar fields (`open high low close volume buy_volume sell_volume bid_price bid_quantity ask_price ask_quantity`), values of `data {}`, parameters and earlier series; it must not read `state` or `held`.
   `buy_volume` and `sell_volume` are the bar's volume by trade side, from a broker's trade stream (`y.buy_volume` with named instruments).
   They are defined only on a one-minute live bar whose trades the stream proved complete and whose every trade had a side; elsewhere they are undefined: in backtests, on auction minutes, on a thin name's minute not closed by a later trade when the bar is read, and on any minute the stream did not cover.
   A program that reads them must handle undefined flow (`if` takes neither branch): `(buy_volume - sell_volume) / volume`.
+  `bid_price`, `bid_quantity`, `ask_price` and `ask_quantity` are the top of the book as it stood at the bar's end: the best bid and offer and their sizes (`y.bid_price` with named instruments).
+  They are defined on an intraday live bar when the broker's book stream gave a book before the bar ended, and in a backtest given recorded books.
+  They are undefined on daily bars, in backtests without books, before the stream's subscription is acknowledged, after a connection loss until the next book, on books the feed marks as an auction's, for a book received before the session opened, and on the side a one-sided book lacks.
+  A program that reads them must handle undefined values, as for flow; an indicator over one meets a bar without a book as a missing value, and its missing-value policy decides.
+  The four names are reserved, so a program cannot declare them.
   In a universe it may also combine instruments with `xs_sum`, `xs_mean`, `xs_count` and `xs_rank` ([instruments](instruments.md), "Cross-sectional values in series").
   Indicators are allowed only here: a streaming indicator must see every period, so it must not sit under an `if`.
   A series no handler reads, directly or through another series, is not computed, and the checker warns about it.

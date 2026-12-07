@@ -16,7 +16,7 @@
 
 ## Undefined values
 
-A `real` may be undefined (NaN): a window not yet full, a division by zero, a missing value, a missing `open`, `buy_volume` or `sell_volume` without the trades, a value of `data {}` before its first record, `log(0)`.
+A `real` may be undefined (NaN): a window not yet full, a division by zero, a missing value, a missing `open`, `buy_volume` or `sell_volume` without the trades, `bid_price`, `bid_quantity`, `ask_price` or `ask_quantity` without a book, a value of `data {}` before its first record, `log(0)`.
 
 - Arithmetic with an undefined operand is undefined.
 - A comparison with an undefined side is undefined.
@@ -46,9 +46,9 @@ Assigning a value that may be undefined to one must not compile.
 ## What the checker knows
 
 Every series value is one of:
-- always defined: bar fields other than `open`, `buy_volume` and `sell_volume`, literals, arithmetic without `/`;
+- always defined: bar fields other than `open`, `buy_volume`, `sell_volume` and the four book fields, literals, arithmetic without `/`;
 - eventually defined: an indicator over such a value, treated as defined once its lookback has passed;
-- maybe undefined: `open`, `buy_volume`, `sell_volume`, a division whose divisor is not a provably nonzero literal or parameter, anything under `missing = skip` or `poison` in a universe, a cross-sectional reduction in a universe's series, every value of an external indicator, and a call of an external function returning `real`.
+- maybe undefined: `open`, `buy_volume`, `sell_volume`, `bid_price`, `bid_quantity`, `ask_price`, `ask_quantity`, a division whose divisor is not a provably nonzero literal or parameter, anything under `missing = skip` or `poison` in a universe, a cross-sectional reduction in a universe's series, every value of an external indicator, and a call of an external function returning `real`.
 
 Only maybe-undefined values carry run-time checks.
 "Treated as defined" is the checker's assumption, not a promise that the value is never NaN ([program structure](program-structure.md), "Lookback and warm-up").
