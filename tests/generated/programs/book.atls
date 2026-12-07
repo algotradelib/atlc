@@ -1,0 +1,15 @@
+// The top of the book: long while the spread is tight and bids outweigh offers; a bar without a top changes nothing.
+params {
+  real<lower=0> max_spread = 2;
+}
+series {
+  real spread = ask_price - bid_price;
+  real imbalance = (bid_quantity - ask_quantity) / (bid_quantity + ask_quantity);
+}
+on_bar {
+  if (spread <= max_spread and imbalance > 0) {
+    target(1);
+  } else if (imbalance < 0) {
+    target(0);
+  }
+}

@@ -39,8 +39,14 @@ set(CMAKE_REQUIRED_LIBRARIES algotradelib::algotradelib)
 check_cxx_source_compiles(
   "#include <algotradelib/backtest>\nint main() { return sizeof(algotradelib::backtest::MeasureInput) > 0 ? 0 : 1; }"
   ATLC_HAS_MEASURE_INPUT)
+# Whether this algotradelib's bars carry `top_of_book_`, which the book fields read: their test is built only where
+# they do, and otherwise says so with ATLC_PENDING_BOOK.
+check_cxx_source_compiles(
+  "#include <algotradelib/strategy>\nint main() { algotradelib::strategy::BarEvent bar; return bar.top_of_book_ ? 1 : 0; }"
+  ATLC_HAS_TOP_OF_BOOK)
 unset(CMAKE_REQUIRED_LIBRARIES)
 set(ATLC_PENDING_MEASURES "ATLC_PENDING: this algotradelib has no backtest::MeasureInput, so the tests of measures are not built")
+set(ATLC_PENDING_BOOK "ATLC_PENDING: this algotradelib's bars have no top_of_book_, so the test of the book fields is not built")
 
 # Adds the flags above to `target`.
 function(atlc_test_target target)

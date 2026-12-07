@@ -1,0 +1,7 @@
+error[maybe-undefined]: `crossed` is `bool`, which is always defined, but this value may be undefined
+ --> tests/ui/check/book-maybe-undefined.atls:2:18
+  |
+2 |   bool crossed = ask_price < bid_price;
+  |                  ^^^^^^^^^^^^^^^^^^^^^ may be undefined
+  = test it first: `defined(x) ? x > 1 : false`, or assign inside `if (defined(x)) { ... }`
+

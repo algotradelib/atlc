@@ -329,6 +329,22 @@ fn generated_strategies() {
         &[],
         &[],
     );
+    // The top of the book: compiled only where the library has `BarEvent::top_of_book_` (tests/support/atlc-test.cmake);
+    // with named instruments, and as a universe on a period clock.
+    let book = programs.join("book.atls");
+    generate(&out, "book_single", &book, &[], &[]);
+    let named = [
+        ("params {", "instruments { a; b; }\nparams {"),
+        ("bid_price", "a.bid_price"),
+        ("bid_quantity", "a.bid_quantity"),
+        ("ask_price", "a.ask_price"),
+        ("ask_quantity", "a.ask_quantity"),
+        ("target(1)", "target(a, 1)"),
+        ("target(0)", "target(a, 0)"),
+    ];
+    generate(&out, "book_named", &book, &[], &named);
+    let skip = [("params {", "universe {}\noptions { missing = skip; }\nparams {")];
+    generate(&out, "book_universe", &book, &[], &skip);
     emit_runtime(&out);
     cmake("generated", &root().join("tests/generated"), Some(&out), &prefix);
 }

@@ -1,0 +1,4 @@
+on_bar {
+  bool crossed = ask_price < bid_price;
+  target(crossed ? 0 : 100);
+}

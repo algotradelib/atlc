@@ -65,6 +65,7 @@ fn info_in(cwd: &Path, args: &[&str]) -> (i32, Json) {
                 "instruments",
                 "session",
                 "flow",
+                "book",
                 "params",
                 "data",
                 "measures"
@@ -155,6 +156,27 @@ fn a_single_instrument_program() {
     assert_eq!(p.get("flow"), &Json::Bool(false));
     let (code, v) = info(&["tests/generated/programs/flow.atls"]);
     assert_eq!((code, v.get("program").get("flow")), (0, &Json::Bool(true)));
+    assert_eq!(p.get("book"), &Json::Bool(false));
+    let (code, v) = info(&["tests/generated/programs/book.atls"]);
+    assert_eq!((code, v.get("program").get("book")), (0, &Json::Bool(true)));
+    // A book field read only by a series nothing reads: no book, and the header names none.
+    let file = dir.join("unread.atls");
+    std::fs::write(
+        &file,
+        "series {\n  real spread = ask_price - bid_price;\n}\non_bar {\n  target(1);\n}\n",
+    )
+    .unwrap();
+    let (code, v) = info_in(&dir, &["--info", "unread.atls"]);
+    assert_eq!((code, v.get("program").get("book")), (0, &Json::Bool(false)), "{v:?}");
+    let out = Command::new(env!("CARGO_BIN_EXE_atlc"))
+        .current_dir(&dir)
+        .args(["build", "unread.atls"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let header = String::from_utf8(out.stdout).unwrap();
+    assert!(!header.contains("top_of_book_"), "the header names the top of the book");
+    assert!(header.contains("static constexpr bool reads_top_of_book = false;"));
 }
 
 #[test]
