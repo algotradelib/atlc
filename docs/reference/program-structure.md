@@ -87,13 +87,13 @@ A universe program with `on_start` or `on_stop` must not compile (the prototype 
   A finite value of magnitude at most 1e12 is truncated toward zero; an undefined, infinite or larger value states nothing.
   The last valid target stated in a handler wins: `target(keep)` does not erase an earlier one.
   A target may be negative; whether a position may go below zero is a setting of the run (cmdatl's `replay.shorts`).
-- `buy(x)` and `sell(x)` each send one order for `x` shares, in program order; with named instruments `buy(y, x)`.
-  - The quantity is truncated toward zero as a target is; an undefined, zero or negative one sends nothing, never the opposite side.
+- `buy(x)` and `sell(x)` each submit one order for `x` shares, in program order; with named instruments `buy(y, x)`.
+  - A quantity from 1 to 1e12 is truncated toward zero; any other, or an undefined one, submits nothing, never the opposite side.
   - `buy(x, limit = p)` is a limit order at the program's own price, put on the instrument's tick grid on the safe side (a buy down, a sell up).
     It never becomes a market order: where `p` is undefined or not positive, or the grid is unknown, nothing is sent and the refusal is counted.
     Without `limit`, the run prices the order as it prices a target ([the generated C++](generated-code.md), "Limit orders").
-  - A backtest can work several orders on one instrument at once: two `buy(5);` buy 10.
-    A live or mock run sends one order per instrument and drops the others until that one is accounted for, so the same two buy 5; the run prints how many plans it withheld.
+  - Every statement is one more order, and a backtest can work several on one instrument at once.
+    A live or mock run sends at most one per instrument and drops the others until that one is accounted for; it prints how many plans it withheld.
   - `held` changes with a fill, not with an order: under `if (held == 0)`, a limit order that waits is sent again on the next bar of a backtest.
   - An order keeps its size: when the holdings it was decided on are out of date, a live run normally drops it, where it plans a target again.
   - Selling more than is held is a setting of the run, as a negative target is.

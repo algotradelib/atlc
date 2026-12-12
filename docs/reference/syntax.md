@@ -96,5 +96,5 @@ arg        = expr | NAME '=' expr ;                        (* named: missing = s
 - `NAME(...).NAME` reads one value of a user indicator that has several (`band(close, 20).upper`).
 - `target` is a statement, not a function: `real y = target(1) + 1;` is refused (`target-as-value`).
 - `limit =` after a comma begins the limit, so `buy(q, limit = p);` trades the quantity `q` and `buy(limit, 5);` an instrument named `limit`.
-  Anything that is not a complete order (`buy(5) + 1;`, `x = buy(5);`) is read as an expression and refused.
+  Anything that is not a complete order is read as without these words: `x = buy(5);` calls the program's own function `buy`, and is an error without one.
 - Which statements and expressions are allowed in which block is not part of the grammar; [program structure](program-structure.md) states it.

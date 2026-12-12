@@ -98,7 +98,8 @@ With `set_order_pricing(atl::OrderType::LIMIT, offset)`, the strategy gives each
   A program that reads `held` stops before stating any target when the net position does not sum, as it does with market orders, so that case is not counted here.
 
 A `buy` or `sell` with `limit = p` carries the program's price under either setting:
-- `p` is rounded onto the instrument's tick grid, a buy down and a sell up, at the decimal places of the grid's finest tick: on a grid of 0.01, a buy at 10.009 is sent at 10.00;
+- `p` is rounded onto the instrument's tick grid, a buy down and a sell up, at the most decimal places its ticks and band bounds have: on a grid of 0.01, a buy at 10.009 is sent at 10.00;
+- a `p` within floating-point error of a decimal at those places, such as `1000 * 1.005`, counts as that decimal first;
 - an instrument without a grid (`PriceRule::Kind::UNCONSTRAINED`) takes 8 decimal places (`OrderPricing::FREE_PRICE_SCALE`), as its reference data states no precision;
 - an order that is not submitted is counted: `p` undefined or too large for a decimal (`price_not_representable_`), `p` not positive before or after rounding (`price_not_positive_`), no reference data or an unknown grid (`no_price_grid_`).
 
