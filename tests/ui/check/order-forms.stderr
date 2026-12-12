@@ -1,0 +1,40 @@
+error[target-in-handler]: `sell` in `on_fill`
+ --> tests/ui/check/order-forms.atls:2:3
+  |
+2 |   sell(1);
+  |   ^^^^^^^^ orders are sent in `on_bar` (or `on_open`, `on_close`) only
+  = record what you need in `state {}` and act on the next bar
+
+error[target-names-instrument]: `buy(name, shares)` needs `instruments {}`
+ --> tests/ui/check/order-forms.atls:5:7
+  |
+5 |   buy(y, 5);
+  |       ^ no named instruments
+  = write `buy(shares);`
+
+error[target-not-numeric]: an order's quantity is a number of shares
+ --> tests/ui/check/order-forms.atls:6:7
+  |
+6 |   buy(close > 1);
+  |       ^^^^^^^^^ this is `bool`
+
+error[target-not-numeric]: a limit is a price
+ --> tests/ui/check/order-forms.atls:7:19
+  |
+7 |   sell(5, limit = close > 1);
+  |                   ^^^^^^^^^ this is `bool`
+
+error[unknown-function]: unknown function `buy`
+ --> tests/ui/check/order-forms.atls:8:3
+  |
+8 |   buy(5) + 1;
+  |   ^^^ not a function
+  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universes): xs_mean xs_sum xs_count xs_rank
+
+error[expression-statement]: this statement does nothing
+ --> tests/ui/check/order-forms.atls:8:3
+  |
+8 |   buy(5) + 1;
+  |   ^^^^^^^^^^ its value is unused
+  = a handler assigns state, declares locals, branches, loops, or states `target(...)`
+

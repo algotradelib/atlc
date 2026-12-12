@@ -43,6 +43,10 @@ fn each_expr(program: &Program, f: &mut dyn FnMut(&Expr)) {
             match s {
                 Stmt::Local(d) => expr(&d.init, f),
                 Stmt::Assign { value, .. } | Stmt::Target { value, .. } | Stmt::Return { value, .. } => expr(value, f),
+                Stmt::Order { quantity, limit, .. } => {
+                    expr(quantity, f);
+                    limit.iter().for_each(|e| expr(e, f));
+                }
                 Stmt::Expr { expr: e, .. } => expr(e, f),
                 Stmt::If { cond, then, els, .. } => {
                     expr(cond, f);

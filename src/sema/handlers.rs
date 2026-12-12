@@ -300,71 +300,30 @@ impl Checker<'_> {
                 }
             }
             Stmt::Target { inst, value, span } => {
-                if !matches!(k, HandlerKind::OnBar | HandlerKind::OnOpen | HandlerKind::OnClose) {
-                    self.err(
-                        Diag::new(
-                            Code::TargetInHandler,
-                            format!("`target` in `{}`", k.name()),
-                            *span,
-                            "targets are stated in `on_bar` (or `on_open`, `on_close`) only",
-                        )
-                        .note("record what you need in `state {}` and act on the next bar"),
-                    );
-                    return None;
-                }
-                let which = match (&self.ir.mode, inst) {
-                    (Mode::Named(_), Some(i)) => match self.names.get(&i.name).cloned() {
-                        Some((Name::Instrument(n), _)) => n,
-                        _ => {
-                            self.err(Diag::new(
-                                Code::NotAnInstrument,
-                                format!("`{}` is not an instrument", i.name),
-                                i.span,
-                                "not in `instruments {}`",
-                            ));
-                            return None;
-                        }
-                    },
-                    (Mode::Named(names), None) => {
-                        self.err(
-                            Diag::new(
-                                Code::TargetNeedsInstrument,
-                                "which instrument's target?",
-                                *span,
-                                "the program names its instruments",
-                            )
-                            .note(format!(
-                                "write `target({}, shares);`",
-                                names.first().cloned().unwrap_or_default()
-                            )),
-                        );
-                        return None;
-                    }
-                    (_, Some(i)) => {
-                        self.err(
-                            Diag::new(
-                                Code::TargetNamesInstrument,
-                                "`target(name, shares)` needs `instruments {}`",
-                                i.span,
-                                "no named instruments",
-                            )
-                            .note("write `target(shares);`"),
-                        );
-                        return None;
-                    }
-                    (_, None) => 0,
-                };
-                let v = self.hexpr(value, k)?;
-                if !v.ty.numeric() {
-                    self.err(Diag::new(
-                        Code::TargetNotNumeric,
-                        "a target is a number of shares",
-                        value.span,
-                        format!("this is `{}`", v.ty.name()),
-                    ));
-                    return None;
-                }
+                let which = self.traded_slot("target", inst, *span, k)?;
+                let v = self.shares_or_price(value, k, "a target is a number of shares")?;
                 Some(HStmt::Target(which, v))
+            }
+            Stmt::Order {
+                side,
+                inst,
+                quantity,
+                limit,
+                span,
+            } => {
+                self.ir.orders = true;
+                let which = self.traded_slot(side.name(), inst, *span, k)?;
+                let q = self.shares_or_price(quantity, k, "an order's quantity is a number of shares");
+                let limit = match limit {
+                    Some(e) => Some(self.shares_or_price(e, k, "a limit is a price")?),
+                    None => None,
+                };
+                Some(HStmt::Order {
+                    side: *side,
+                    inst: which,
+                    quantity: q?,
+                    limit,
+                })
             }
             Stmt::If { cond, then, els, .. } => {
                 let c = self.hexpr(cond, k);
@@ -446,6 +405,109 @@ impl Checker<'_> {
                 None
             }
         }
+    }
+
+    /// The instrument a `target`, `buy` or `sell` (`word`) trades: its slot in `instruments {}`, 0 otherwise.
+    fn traded_slot(&mut self, word: &str, inst: &Option<Ident>, span: Span, k: HandlerKind) -> Option<usize> {
+        let order = word != "target";
+        if !matches!(k, HandlerKind::OnBar | HandlerKind::OnOpen | HandlerKind::OnClose) {
+            let what = if order { "orders are sent" } else { "targets are stated" };
+            self.err(
+                Diag::new(
+                    Code::TargetInHandler,
+                    format!("`{word}` in `{}`", k.name()),
+                    span,
+                    format!("{what} in `on_bar` (or `on_open`, `on_close`) only"),
+                )
+                .note("record what you need in `state {}` and act on the next bar"),
+            );
+            return None;
+        }
+        let which = match (&self.ir.mode, inst) {
+            (Mode::Named(_), Some(i)) => match self.names.get(&i.name).cloned() {
+                Some((Name::Instrument(n), _)) => n,
+                _ => {
+                    self.err(Diag::new(
+                        Code::NotAnInstrument,
+                        format!("`{}` is not an instrument", i.name),
+                        i.span,
+                        "not in `instruments {}`",
+                    ));
+                    return None;
+                }
+            },
+            (Mode::Named(names), None) => {
+                self.err(
+                    Diag::new(
+                        Code::TargetNeedsInstrument,
+                        format!("which instrument's {}?", if order { "order" } else { "target" }),
+                        span,
+                        "the program names its instruments",
+                    )
+                    .note(format!(
+                        "write `{word}({}, shares);`",
+                        names.first().cloned().unwrap_or_default()
+                    )),
+                );
+                return None;
+            }
+            (_, Some(i)) => {
+                self.err(
+                    Diag::new(
+                        Code::TargetNamesInstrument,
+                        format!("`{word}(name, shares)` needs `instruments {{}}`"),
+                        i.span,
+                        "no named instruments",
+                    )
+                    .note(format!("write `{word}(shares);`")),
+                );
+                return None;
+            }
+            (_, None) => 0,
+        };
+        self.target_or_order(which, order, span);
+        Some(which)
+    }
+
+    /// Refuses a handler with both a `target` and an order for one instrument, once for each instrument.
+    fn target_or_order(&mut self, which: usize, order: bool, span: Span) {
+        let other = self.traded.iter().find(|t| t.0 == which && t.1 != order).map(|t| t.2);
+        let seen = self.traded.iter().any(|t| t.0 == which && t.1 == order);
+        self.traded.push((which, order, span));
+        if let Some(other) = other
+            && !seen
+        {
+            let (here, there) = if order {
+                ("the order", "the target")
+            } else {
+                ("the target", "the order")
+            };
+            self.err(
+                Diag::new(
+                    Code::TargetAndOrder,
+                    "a `target` and an order for one instrument in one handler",
+                    span,
+                    here,
+                )
+                .also(other, there)
+                .note("a target is a holding to reach, an order a change to it: use one of them in a handler, whatever the conditions around them"),
+            );
+        }
+    }
+
+    /// A number of shares or a price; `rule` says which when it is neither.
+    fn shares_or_price(&mut self, e: &Expr, k: HandlerKind, rule: &str) -> Option<HExpr> {
+        let v = self.hexpr(e, k)?;
+        if !v.ty.numeric() {
+            self.err(Diag::new(
+                Code::TargetNotNumeric,
+                rule,
+                e.span,
+                format!("this is `{}`", v.ty.name()),
+            ));
+            return None;
+        }
+        Some(v)
     }
 
     /// The refusal of an indicator called in a handler or a body, with the line `shown` to declare in `series {}`.
@@ -909,6 +971,7 @@ impl Checker<'_> {
             let mut handlers = Handlers::default();
             for item in &program.items {
                 if let Item::Handler(k, body, _) = item {
+                    self.traded.clear();
                     let stmts = self.block(body, *k);
                     match k {
                         HandlerKind::OnStart => handlers.on_start = Some(stmts),

@@ -1,0 +1,10 @@
+instruments { y; x; }
+on_bar {
+  if (y.close > x.close) {
+    target(y, 10);
+    buy(x, 5);
+  } else {
+    sell(y, 5);
+    sell(y, 5);
+  }
+}

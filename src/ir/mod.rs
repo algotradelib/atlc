@@ -1,7 +1,7 @@
 //! What the checker produces and the printer reads: parameters, the series DAG (evaluated every bar,
 //! children before parents), state, and typed handler statements.
 
-use crate::frontend::ast::{BinOp, HandlerKind, Span, Ty, UnOp};
+use crate::frontend::ast::{BinOp, HandlerKind, Side, Span, Ty, UnOp};
 
 pub use crate::builtins::{Builtin, CumOp, Ind, PairInd, XsOp};
 
@@ -335,6 +335,13 @@ pub enum HStmt {
     },
     /// The instrument (index in `instruments {}`, 0 otherwise) and the shares.
     Target(usize, HExpr),
+    /// One order: the instrument as in `Target`, the shares and the program's own limit price.
+    Order {
+        side: Side,
+        inst: usize,
+        quantity: HExpr,
+        limit: Option<HExpr>,
+    },
     If {
         cond: HExpr,
         then: Vec<HStmt>,
@@ -464,6 +471,8 @@ pub struct Ir {
     pub history: CExpr,
     pub handlers: Handlers,
     pub uses_held: bool,
+    /// Whether a handler has `buy` or `sell`.
+    pub orders: bool,
     /// Nodes read by a handler other than `on_bar`, kept in members.
     pub kept: Vec<usize>,
     /// Nodes any handler reads, and everything they depend on.
@@ -509,6 +518,7 @@ impl Default for Ir {
             history: CExpr::Num(1.0),
             handlers: Handlers::default(),
             uses_held: false,
+            orders: false,
             kept: vec![],
             live: vec![],
             warnings: vec![],

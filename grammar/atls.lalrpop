@@ -4,7 +4,8 @@
 // used as a statement, `while`, `target` used as a value) are not part of the language and not here.
 
 use atlc::frontend::ast::*;
-use crate::{T, bin};
+use crate::{T, bin, instrument};
+use lalrpop_util::ParseError;
 
 grammar;
 
@@ -26,10 +27,10 @@ extern {
         "if" => T::Kw("if"), "else" => T::Kw("else"), "for" => T::Kw("for"), "in" => T::Kw("in"),
         "return" => T::Kw("return"), "target" => T::Kw("target"), "while" => T::Kw("while"),
         "and" => T::Kw("and"), "or" => T::Kw("or"), "not" => T::Kw("not"),
-        // Reserved inside an indicator, in bounds, or where an item or a function begins; names elsewhere.
+        // Reserved inside an indicator, in bounds, where an item or a function begins, or in an order; names elsewhere.
         "window" => T::Kw("window"), "value" => T::Kw("value"), "update" => T::Kw("update"),
         "enter" => T::Kw("enter"), "leave" => T::Kw("leave"), "lower" => T::Kw("lower"), "upper" => T::Kw("upper"),
-        "extern" => T::Kw("extern"),
+        "extern" => T::Kw("extern"), "buy" => T::Kw("buy"), "sell" => T::Kw("sell"), "limit" => T::Kw("limit"),
         "<=" => T::P("<="), ">=" => T::P(">="), "==" => T::P("=="), "!=" => T::P("!="),
         "{" => T::P("{"), "}" => T::P("}"), "(" => T::P("("), ")" => T::P(")"), "[" => T::P("["), "]" => T::P("]"),
         "<" => T::P("<"), ">" => T::P(">"), "=" => T::P("="), "+" => T::P("+"), "-" => T::P("-"),
@@ -151,11 +152,25 @@ Stmt: Stmt = {
     <name:Name> "=" <value:Expr> ";" <r:@R> => Stmt::Assign { span: Span::new(name.span.start, r), name, value },
     <l:@L> "target" "(" <inst:(<Name> ",")?> <value:Expr> ")" ";" <r:@R> =>
         Stmt::Target { inst, value, span: Span::new(l, r) },
+    <l:@L> <side:Side> "(" <quantity:Expr> <limit:Limit?> ")" ";" <r:@R> =>
+        Stmt::Order { side, inst: None, quantity, limit, span: Span::new(l, r) },
+    // The instrument is read as an expression: whether `limit =` follows its comma is known only later.
+    <l:@L> <side:Side> "(" <inst:Expr> "," <quantity:Expr> <limit:Limit?> ")" ";" <r:@R> =>? match instrument(inst) {
+        Some(inst) => Ok(Stmt::Order { side, inst: Some(inst), quantity, limit, span: Span::new(l, r) }),
+        None => Err(ParseError::User { error: () }),
+    },
     If,
     <l:@L> "for" "(" <var:Name> "in" <from:Additive> ":" <to:Additive> ")" <b:Block> =>
         Stmt::For { var, from, to, body: b.0, span: Span::new(l, b.1.end) },
     <l:@L> "return" <value:Expr> ";" <r:@R> => Stmt::Return { value, span: Span::new(l, r) },
 };
+
+Side: Side = {
+    "buy" => Side::Buy,
+    "sell" => Side::Sell,
+};
+
+Limit: Expr = "," "limit" "=" <Expr>;
 
 // Blocks are mandatory after `if` and `else`, so there is no dangling `else`.
 If: Stmt = <l:@L> "if" "(" <cond:Expr> ")" <then:Block> <els:("else" <Else>)?> => {
@@ -245,7 +260,7 @@ CallArg: Expr = {
     <k:Name> "=" <v:Expr> => { let span = k.span.to(v.span); Expr { kind: ExprKind::Named(k, Box::new(v)), span } },
 };
 
-// A name: any word but a keyword; the words reserved only in indicators and bounds are names elsewhere.
+// A name: any word but a keyword; the words reserved only in indicators, bounds and orders are names elsewhere.
 Name: Ident = {
     <l:@L> <name:Id> <r:@R> => Ident { name, span: Span::new(l, r) },
     <l:@L> <w:Contextual> <r:@R> => Ident { name: w.to_string(), span: Span::new(l, r) },
@@ -253,5 +268,5 @@ Name: Ident = {
 
 Contextual: &'static str = {
     "window" => "window", "value" => "value", "update" => "update", "enter" => "enter", "leave" => "leave",
-    "lower" => "lower", "upper" => "upper", "extern" => "extern",
+    "lower" => "lower", "upper" => "upper", "extern" => "extern", "buy" => "buy", "sell" => "sell", "limit" => "limit",
 };

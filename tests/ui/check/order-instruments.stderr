@@ -1,0 +1,13 @@
+error[target-needs-instrument]: which instrument's order?
+ --> tests/ui/check/order-instruments.atls:3:3
+  |
+3 |   sell(5);
+  |   ^^^^^^^^ the program names its instruments
+  = write `sell(y, shares);`
+
+error[not-an-instrument]: `z` is not an instrument
+ --> tests/ui/check/order-instruments.atls:4:7
+  |
+4 |   buy(z, 5);
+  |       ^ not in `instruments {}`
+

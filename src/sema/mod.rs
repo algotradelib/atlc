@@ -91,6 +91,8 @@ struct Checker<'a> {
     refined: Vec<HKind>,
     /// How deep inside `if`/`for` the current handler statement is.
     nest: usize,
+    /// The instruments this handler has traded so far: the slot, whether by an order, and where.
+    traded: Vec<(usize, bool, Span)>,
     /// Inside a function or indicator body.
     uctx: Option<UCtx>,
     /// Checking the measure of this index: it reads the measures before it.
@@ -113,6 +115,7 @@ pub fn check(program: &Program, opts: &Options) -> Result<Ir, Vec<Diag>> {
         reads: vec![],
         refined: vec![],
         nest: 0,
+        traded: vec![],
         uctx: None,
         measure: None,
         reducing: false,

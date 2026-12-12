@@ -5,7 +5,7 @@
 //! the reference implementation: both accept and refuse the same programs at the syntax stage and build the
 //! same tree, except for the forms the hand parser accepts only to explain them later.
 
-use atlc::frontend::ast::{BinOp, Expr, ExprKind, Program};
+use atlc::frontend::ast::{BinOp, Expr, ExprKind, Ident, Program};
 use atlc::frontend::lexer::{Tok, lex};
 use atlc::frontend::parser::KEYWORDS;
 
@@ -27,10 +27,10 @@ pub enum T {
     P(&'static str),
 }
 
-/// Reserved only inside an indicator (`window value update enter leave`), in bounds (`lower upper`), or where an
-/// item or a function begins (`extern`).
-pub const CONTEXTUAL: [&str; 8] = [
-    "window", "value", "update", "enter", "leave", "lower", "upper", "extern",
+/// Reserved only inside an indicator (`window value update enter leave`), in bounds (`lower upper`), where an
+/// item or a function begins (`extern`), or in an order (`buy sell limit`).
+pub const CONTEXTUAL: [&str; 11] = [
+    "window", "value", "update", "enter", "leave", "lower", "upper", "extern", "buy", "sell", "limit",
 ];
 
 fn terminal(tok: Tok) -> T {
@@ -54,6 +54,14 @@ pub fn parse(source: &str) -> Option<Program> {
         .filter(|t| t.tok != Tok::Eof)
         .map(|t| Ok::<_, ()>((t.span.start, terminal(t.tok), t.span.end)));
     atls::ProgramParser::new().parse(input).ok()
+}
+
+/// An expression read as the instrument of an order: a bare name, without parentheses.
+pub(crate) fn instrument(e: Expr) -> Option<Ident> {
+    match e.kind {
+        ExprKind::Name(name) if e.span.end - e.span.start == name.len() => Some(Ident { name, span: e.span }),
+        _ => None,
+    }
 }
 
 pub(crate) fn bin(op: BinOp, a: Expr, b: Expr) -> Expr {

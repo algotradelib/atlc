@@ -1058,7 +1058,7 @@ From `tests/ui/check/assign-read-only.atls`.
 
 ### `target-in-handler`
 
-`target` outside `on_bar`, `on_open` and `on_close`.
+`target`, `buy` or `sell` outside `on_bar`, `on_open` and `on_close`.
 
 ```
 error[target-in-handler]: `target` in `on_fill`
@@ -1073,7 +1073,7 @@ From `tests/ui/check/target-in-on-fill.atls`.
 
 ### `target-not-numeric`
 
-A target that is not a number of shares.
+A target or an order's quantity that is not a number of shares, or a limit that is not a price.
 
 ```
 error[target-not-numeric]: a target is a number of shares
@@ -1084,6 +1084,24 @@ error[target-not-numeric]: a target is a number of shares
 ```
 
 From `tests/ui/check/target-not-numeric.atls`.
+
+### `target-and-order`
+
+A handler with both a `target` and a `buy` or `sell` for one instrument, wherever they are in the handler: also in the two arms of an `if`.
+Different handlers may differ.
+
+```
+error[target-and-order]: a `target` and an order for one instrument in one handler
+ --> tests/ui/check/target-and-order.atls:7:5
+  |
+4 |     target(y, 10);
+  |     -------------- the target
+7 |     sell(y, 5);
+  |     ^^^^^^^^^^^ the order
+  = a target is a holding to reach, an order a change to it: use one of them in a handler, whatever the conditions around them
+```
+
+From `tests/ui/check/target-and-order.atls`.
 
 ### `return-outside-function`
 
@@ -1325,7 +1343,7 @@ From `tests/ui/check/held-needs-instrument.atls`.
 
 ### `not-an-instrument`
 
-`target(name, ...)` with a name that is not in `instruments {}`.
+`target(name, ...)`, `buy(name, ...)` or `sell(name, ...)` with a name that is not in `instruments {}`.
 
 ```
 error[not-an-instrument]: `x` is not an instrument
@@ -1339,7 +1357,7 @@ From `tests/ui/check/not-an-instrument.atls`.
 
 ### `target-needs-instrument`
 
-`target(shares)` in a program that names its instruments.
+`target(shares)`, `buy(shares)` or `sell(shares)` in a program that names its instruments.
 
 ```
 error[target-needs-instrument]: which instrument's target?
@@ -1354,7 +1372,7 @@ From `tests/ui/check/target-needs-instrument.atls`.
 
 ### `target-names-instrument`
 
-`target(name, shares)` in a program without `instruments {}`.
+`target(name, shares)`, `buy(name, shares)` or `sell(name, shares)` in a program without `instruments {}`.
 
 ```
 error[target-names-instrument]: `target(name, shares)` needs `instruments {}`

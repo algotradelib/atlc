@@ -1,0 +1,15 @@
+// `buy`, `sell` and `limit` make an order as a whole statement, and are ordinary names everywhere else.
+instruments { y; limit; }
+params { int buy = 3; real q = 2; }
+state { real sell = 0; }
+on_bar {
+  sell = y.close;
+  buy(y, 5);
+  sell(y, -q + 1, limit = y.close * 0.99);
+  buy(q, limit = sell);
+  buy(limit, q);
+  buy(limit, limit = limit.close);
+  sell(y, limit);
+  buy(buy);
+  if (sell(1) > 0) { sell(limit, sell, limit = min(buy, limit = 3)); }
+}

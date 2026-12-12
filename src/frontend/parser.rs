@@ -799,6 +799,15 @@ impl Parser<'_> {
                         "write `target(...);`",
                     ));
                 }
+                "buy" | "sell" if matches!(self.peek_at(1).tok, Tok::Punct("(")) => {
+                    let side = if w == "buy" { Side::Buy } else { Side::Sell };
+                    let before = (self.at, self.depth, self.height);
+                    if let Ok(order) = self.order(side) {
+                        return Ok(order);
+                    }
+                    // Not a complete order: read again as an expression, which reports what is wrong.
+                    (self.at, self.depth, self.height) = before;
+                }
                 _ => {}
             }
             if matches!(self.peek_at(1).tok, Tok::Punct("=")) {
@@ -819,6 +828,41 @@ impl Parser<'_> {
             span: expr.span.to(end),
             expr,
         })
+    }
+
+    /// `buy(q);`, `buy(y, q);` or either with `, limit = p` last, and the same for `sell`.
+    fn order(&mut self, side: Side) -> R<Stmt> {
+        let start = self.bump().span;
+        self.bump();
+        let names_instrument = matches!(self.peek().tok, Tok::Ident(_))
+            && matches!(self.peek_at(1).tok, Tok::Punct(","))
+            && !self.limit_at(2);
+        let mut inst = None;
+        if names_instrument {
+            inst = Some(self.ident("an instrument")?);
+            self.bump();
+        }
+        let quantity = self.expr()?;
+        let mut limit = None;
+        if self.is_punct(",") && self.limit_at(1) {
+            self.at += 3;
+            limit = Some(self.expr()?);
+        }
+        self.expect_punct(")", "after the order")?;
+        let end = self.expect_punct(";", "after the order")?;
+        Ok(Stmt::Order {
+            side,
+            inst,
+            quantity,
+            limit,
+            span: start.to(end),
+        })
+    }
+
+    /// Whether `limit =` is `k` tokens ahead.
+    fn limit_at(&self, k: usize) -> bool {
+        matches!(&self.peek_at(k).tok, Tok::Ident(s) if s == "limit")
+            && matches!(self.peek_at(k + 1).tok, Tok::Punct("="))
     }
 
     fn if_stmt(&mut self) -> R<Stmt> {
@@ -1226,6 +1270,7 @@ pub fn stmt_span(s: &Stmt) -> Span {
         Stmt::Local(d) => d.span,
         Stmt::Assign { span, .. }
         | Stmt::Target { span, .. }
+        | Stmt::Order { span, .. }
         | Stmt::If { span, .. }
         | Stmt::For { span, .. }
         | Stmt::While { span, .. }
@@ -1251,6 +1296,41 @@ mod tests {
 
     fn codes(s: &str) -> Vec<Code> {
         parse(s).unwrap_err().iter().map(|d| d.code).collect()
+    }
+
+    #[test]
+    fn orders() {
+        let stmt = |s: &str| {
+            let program = parse(&format!("on_bar {{ {s} }}")).unwrap();
+            let Item::Handler(_, mut body, _) = program.items.into_iter().next().unwrap() else {
+                panic!()
+            };
+            body.remove(0)
+        };
+        let order = |s: &str| {
+            let Stmt::Order {
+                side,
+                inst,
+                quantity,
+                limit,
+                ..
+            } = stmt(s)
+            else {
+                panic!("{s}")
+            };
+            let shown = (ast_text(&quantity), limit.as_ref().map(ast_text));
+            (side.name(), inst.map(|i| i.name), shown.0, shown.1)
+        };
+        let some = |s: &str| Some(s.to_string());
+        assert_eq!(order("buy(5);"), ("buy", None, "5".into(), None));
+        assert_eq!(order("sell(y, 5);"), ("sell", some("y"), "5".into(), None));
+        assert_eq!(order("buy(q, limit = p);"), ("buy", None, "q".into(), some("p")));
+        assert_eq!(order("buy(limit, 5);"), ("buy", some("limit"), "5".into(), None));
+        assert!(matches!(stmt("buy = 5;"), Stmt::Assign { .. }));
+        assert!(matches!(stmt("buy(5) + 1;"), Stmt::Expr { .. }));
+        assert!(matches!(stmt("buy((y), 5);"), Stmt::Expr { .. }));
+        assert!(matches!(stmt("buy(limit = 5);"), Stmt::Expr { .. }));
+        assert_eq!(codes("on_bar { buy(5) }"), [Code::ExpectedToken]);
     }
 
     #[test]

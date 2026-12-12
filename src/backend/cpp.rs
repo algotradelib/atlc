@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use crate::builtins;
-use crate::frontend::ast::{BinOp, Ty, UnOp};
+use crate::frontend::ast::{BinOp, Side, Ty, UnOp};
 use crate::ir::*;
 
 use super::{Indicators, Options};
@@ -955,6 +955,39 @@ impl<'a> Printer<'a> {
                     };
                     self.line(indent, &format!("{}.state({});", who, code));
                 }
+                HStmt::Order {
+                    side,
+                    inst,
+                    quantity,
+                    limit,
+                } => {
+                    let (id, basis) = match &self.ir.mode {
+                        Mode::Single => ("instrument_".to_string(), "bar.bar_.close_".to_string()),
+                        Mode::Named(_) => (
+                            format!("ids_[{inst}]"),
+                            format!("bar_{}->bar_.close_", self.inst_name(*inst)),
+                        ),
+                        Mode::Universe => ("ids_[ln]".to_string(), "lanes_[ln].price_".to_string()),
+                    };
+                    let side = match side {
+                        Side::Buy => "atl::OrderSide::BUY",
+                        Side::Sell => "atl::OrderSide::SELL",
+                    };
+                    let q = self.hexpr(quantity);
+                    let ty = if q.ty == Ty::Int { "std::int64_t" } else { "double" };
+                    let q = format!("static_cast<{ty}>({})", plain(&q));
+                    let (method, price) = match limit {
+                        None => ("submit", basis),
+                        Some(limit) => {
+                            let p = self.hexpr(limit);
+                            ("submit_at", format!("static_cast<double>({})", plain(&p)))
+                        }
+                    };
+                    self.line(
+                        indent,
+                        &format!("pricing_.{method}(ctx, {id}, {side}, {q}, {price}, tag_);"),
+                    );
+                }
                 HStmt::If { cond, then, els } => {
                     let c = self.hexpr(cond);
                     if c.repr == Repr::Plain {
@@ -1766,18 +1799,23 @@ impl<'a> Printer<'a> {
         self.line(indent, "}");
     }
 
-    /// `set_order_pricing` and `pricing_refusals`, the same for every program.
+    /// `set_order_pricing` and `pricing_refusals`.
     fn pricing_methods(&mut self) {
+        let (each, all) = if self.ir.orders {
+            ("target, and every order without its own limit,", "targets and orders")
+        } else {
+            ("target", "targets")
+        };
         self.line(
             1,
-            "/** Prices every target from now on as a market order or a limit (`atls::ops::OrderPricing::set`); kept across `set` and `setup()`. */",
+            &format!("/** Prices every {each} from now on as a market order or a limit (`atls::ops::OrderPricing::set`); kept across `set` and `setup()`. */"),
         );
         self.line(
             1,
             "void set_order_pricing(atl::OrderType type, const atl::Decimal64& offset) { pricing_.set(type, offset); }",
         );
         self.line(0, "");
-        self.line(1, "/** The targets limit pricing did not submit, by reason. */");
+        self.line(1, &format!("/** The {all} limit pricing did not submit, by reason. */"));
         self.line(
             1,
             "const atls::ops::PricingRefusals& pricing_refusals() const { return pricing_.refusals(); }",
@@ -2133,6 +2171,7 @@ impl<'a> Printer<'a> {
         }
         match s {
             HStmt::Local { value, .. } | HStmt::Assign { value, .. } | HStmt::Target(_, value) => walk(value, out),
+            HStmt::Order { quantity, limit, .. } => std::iter::once(quantity).chain(limit).for_each(|e| walk(e, out)),
             HStmt::If { cond, then, els } => {
                 walk(cond, out);
                 then.iter().chain(els.iter()).for_each(|t| Self::xs_in(t, out));

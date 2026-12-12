@@ -66,6 +66,7 @@ fn info_in(cwd: &Path, args: &[&str]) -> (i32, Json) {
                 "session",
                 "flow",
                 "book",
+                "orders",
                 "params",
                 "data",
                 "measures"
@@ -159,6 +160,9 @@ fn a_single_instrument_program() {
     assert_eq!(p.get("book"), &Json::Bool(false));
     let (code, v) = info(&["tests/generated/programs/book.atls"]);
     assert_eq!((code, v.get("program").get("book")), (0, &Json::Bool(true)));
+    assert_eq!(p.get("orders"), &Json::Bool(false));
+    let (code, v) = info(&["tests/generated/programs/orders.atls"]);
+    assert_eq!((code, v.get("program").get("orders")), (0, &Json::Bool(true)));
     // A book field read only by a series nothing reads: no book, and the header names none.
     let file = dir.join("unread.atls");
     std::fs::write(

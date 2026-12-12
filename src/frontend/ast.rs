@@ -158,6 +158,14 @@ pub enum Stmt {
         value: Expr,
         span: Span,
     },
+    /// `buy(5);`, `sell(y, 5);` or `buy(5, limit = p);`: one order.
+    Order {
+        side: Side,
+        inst: Option<Ident>,
+        quantity: Expr,
+        limit: Option<Expr>,
+        span: Span,
+    },
     If {
         cond: Expr,
         then: Vec<Stmt>,
@@ -186,6 +194,23 @@ pub enum Stmt {
         expr: Expr,
         span: Span,
     },
+}
+
+/// An order's side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Buy,
+    Sell,
+}
+
+impl Side {
+    /// The statement's word.
+    pub fn name(self) -> &'static str {
+        match self {
+            Side::Buy => "buy",
+            Side::Sell => "sell",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

@@ -1,0 +1,12 @@
+// Orders in a universe: two at the program's own limit, one priced by the run.
+universe {}
+params {
+  real shares = 5;
+  real price = 100;
+  real unit = 1;
+}
+on_bar {
+  buy(shares, limit = price / unit);
+  sell(shares, limit = price / unit);
+  buy(xs_count(close));
+}

@@ -1,0 +1,9 @@
+on_fill {
+  sell(1);
+}
+on_bar {
+  buy(y, 5);
+  buy(close > 1);
+  sell(5, limit = close > 1);
+  buy(5) + 1;
+}

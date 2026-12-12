@@ -1,0 +1,5 @@
+instruments { y; }
+on_bar {
+  sell(5);
+  buy(z, 5);
+}

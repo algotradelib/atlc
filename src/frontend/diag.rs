@@ -105,6 +105,7 @@ codes! {
     AssignReadOnly = "assign-read-only",
     TargetInHandler = "target-in-handler",
     TargetNotNumeric = "target-not-numeric",
+    TargetAndOrder = "target-and-order",
     ReturnOutsideFunction = "return-outside-function",
     WhileLoop = "while-loop",
     ExpressionStatement = "expression-statement",

@@ -55,6 +55,7 @@ fn diagnostic_only(p: &Program) -> bool {
             Stmt::While { .. } | Stmt::Expr { .. } => true,
             Stmt::Local(d) => expr(&d.init),
             Stmt::Assign { value, .. } | Stmt::Target { value, .. } | Stmt::Return { value, .. } => expr(value),
+            Stmt::Order { quantity, limit, .. } => expr(quantity) || limit.as_ref().is_some_and(expr),
             Stmt::If { cond, then, els, .. } => expr(cond) || stmts(then) || els.as_deref().is_some_and(stmts),
             Stmt::For { from, to, body, .. } => expr(from) || expr(to) || stmts(body),
         })

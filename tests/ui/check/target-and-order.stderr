@@ -1,0 +1,9 @@
+error[target-and-order]: a `target` and an order for one instrument in one handler
+ --> tests/ui/check/target-and-order.atls:7:5
+  |
+4 |     target(y, 10);
+  |     -------------- the target
+7 |     sell(y, 5);
+  |     ^^^^^^^^^^^ the order
+  = a target is a holding to reach, an order a change to it: use one of them in a handler, whatever the conditions around them
+
