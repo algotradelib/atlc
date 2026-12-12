@@ -52,11 +52,14 @@ A universe without one is generated as before.
 
 Each handler call submits at most one `TargetPosition` per instrument: the last target it stated, in whole shares, with the struct's name in lower case as the tag.
 A target stated again on a later bar is submitted again.
+Each `buy` or `sell` submits one `OrderIntent` where it runs, before the handler's targets, with the same tag: a market order, or a limit good for the day.
+In a universe, a top-level statement submits its orders for every instrument before the next statement runs.
 
 Targets are market orders unless the strategy is told otherwise:
 - `set_order_pricing(type, offset)` prices every target from then on: `atl::OrderType::MARKET` (the default, with an offset of 0) or `atl::OrderType::LIMIT` with an `atl::Decimal64` offset at least 0 and below 0.3; it throws `std::invalid_argument` for another type, an offset outside that range, or an offset with a market order, and `set` and `setup()` keep it;
+- `buy` and `sell` without a limit of their own are priced the same way, by their own side;
 - with a limit, a target is priced from the price of the event that ran the handler, its side from the target against the net position, and a target that cannot be priced is not submitted ("Limit orders", below);
-- `pricing_refusals()` counts the targets not submitted, by reason (`atls::ops::PricingRefusals`: `no_basis_price_`, `no_price_grid_`, `price_not_representable_`, `price_not_positive_`, `net_not_representable_`, and `total()`).
+- `pricing_refusals()` counts the targets and orders not submitted, by reason (`atls::ops::PricingRefusals`: `no_basis_price_`, `no_price_grid_`, `price_not_representable_`, `price_not_positive_`, `net_not_representable_`, and `total()`).
 
 With market orders the pricing costs one check per submitted target: no portfolio scan, reference-data lookup or decimal arithmetic, and no change to the series or the warm-up.
 With a limit, the strategy reads the net position once per target it prices (the one the handler read, if it reads `held`), and the instrument's reference data (`ctx.instrument(id)`), which a runner must supply.
@@ -94,6 +97,11 @@ With `set_order_pricing(atl::OrderType::LIMIT, offset)`, the strategy gives each
   A requested limit never becomes a market order.
   A program that reads `held` stops before stating any target when the net position does not sum, as it does with market orders, so that case is not counted here.
 
+A `buy` or `sell` with `limit = p` carries the program's price under either setting:
+- `p` is rounded onto the instrument's tick grid, a buy down and a sell up, at the decimal places of the grid's finest tick: on a grid of 0.01, a buy at 10.009 is sent at 10.00;
+- an instrument without a grid (`PriceRule::Kind::UNCONSTRAINED`) takes 8 decimal places (`OrderPricing::FREE_PRICE_SCALE`), as its reference data states no precision;
+- an order that is not submitted is counted: `p` undefined or too large for a decimal (`price_not_representable_`), `p` not positive before or after rounding (`price_not_positive_`), no reference data or an unknown grid (`no_price_grid_`).
+
 A runner that knows the day's price band hands the library the rounded limit, which the library clamps to the band when it is more aggressive than the band allows, keeps when it is passive, and refuses when its own rounding after a clamp moves it across the other bound.
 The library sees only the rounded price: with a tick of 10, a band of 101 to 109 and a price of 105 at offset 0, a buy becomes 100 in the strategy and is kept as a passive order below the band.
 A target's limit governs the orders the runner places to reach it; it does not reprice working orders on the same side that already suffice.
@@ -103,12 +111,12 @@ How a limit fills, and when it expires, is up to the runner; [cmdatl's run setti
 
 ## The program's facts
 
-`atlc check FILE.atls --info` gives a tool what it needs to drive a program's header before building it: the struct's name, the mode, the instruments, whether it has session handlers, whether it reads trade flow, whether it reads the top of the book, the parameters, the data values and the measures.
+`atlc check FILE.atls --info` gives a tool what it needs to drive a program's header before building it: the struct's name, the mode, the instruments, whether it has session handlers, whether it reads trade flow, whether it reads the top of the book, whether it sends orders, the parameters, the data values and the measures.
 It prints exactly one JSON object on one line of standard output, whatever happened, and nothing on standard error:
 
 ```json
 {"atlc_info":1,"status":"ok","atlc":"0.0.0-9000",
- "program":{"path":"/abs/pairs.atls","struct":"Pairs","mode":"named","instruments":["y","x"],"session":false,"flow":false,"book":false,
+ "program":{"path":"/abs/pairs.atls","struct":"Pairs","mode":"named","instruments":["y","x"],"session":false,"flow":false,"book":false,"orders":false,
             "params":[{"name":"lookback","type":"int"},{"name":"entry","type":"real"},{"name":"short","type":"bool"}],
             "data":[],"measures":[]},
  "diagnostics":[]}
@@ -127,6 +135,7 @@ It prints exactly one JSON object on one line of standard output, whatever happe
 | `program.session` | boolean | whether the program has `on_open` or `on_close` (the struct's `atls_session`) |
 | `program.flow` | boolean | whether a computed value reads `buy_volume` or `sell_volume`: the run needs a trade stream, and a replay has no flow |
 | `program.book` | boolean | whether a computed value reads `bid_price`, `bid_quantity`, `ask_price` or `ask_quantity` (the struct's `reads_top_of_book`): the run needs a book stream, and a replay needs recorded books |
+| `program.orders` | boolean | whether the program has `buy` or `sell` |
 | `program.params` | array | each parameter's `name` and `type` (`"int"`, `"real"` or `"bool"`), in declaration order |
 | `program.data` | array | each value of `data {}`, its `name` and `type` (`"real"`), in declaration order (a record's `name_`) |
 | `program.measures` | array | each measure of `measures {}`, its `name` and `type` (`"real"`), in declaration order (the struct's `measure_NAME` functions) |
@@ -155,7 +164,7 @@ Exit code 101 is an internal error of `atlc`, the one case that writes to standa
 | `atls/ops.hpp` | The runtime's umbrella, which every generated header includes: it includes `expr.hpp`, `window.hpp`, `orders.hpp` and `data.hpp` |
 | `atls/expr.hpp` | The undefined value, checked integer arithmetic and the three-valued operators on undefined values |
 | `atls/window.hpp` | Rings and the built-in indicators in each arithmetic |
-| `atls/orders.hpp` | The target rule and its pricing (`atls::ops::OrderPricing`) |
+| `atls/orders.hpp` | The target rule, and the pricing of targets and orders (`atls::ops::OrderPricing`) |
 | `atls/data.hpp` | What a program with `data {}` reads: the record `on_data` takes (`atls::DataRecord`) and the value each bar sees (`atls::DataTape`) |
 | `atls/universe.hpp` | One single-instrument strategy over several instruments: `atls::Universe<S>` forwards each bar to the strategy trading its instrument, `atls::UniverseBars<S>` each bar of a slice |
 | `atls/measures.hpp` | The points of a finished replay's equity curve (`atls::measures::Point`) and the reductions a program's measures call; every read of `algotradelib::backtest::MeasureInput` is here |
@@ -165,7 +174,7 @@ A project takes the whole `atls/` directory `--emit-runtime` writes, not single 
 A generated header and a runtime from different `atlc` versions are not checked against each other: a project that keeps generated headers must regenerate them and write the runtime out (`atlc build --emit-runtime DIR`) with the same `atlc`.
 The first line of a generated header names the `atlc` that wrote it.
 
-The runtime includes algotradelib's `strategy` headers.
+The runtime includes algotradelib's `strategy` and `analytics` headers.
 `atlc` runs no strategy: [cmdatl](https://github.com/algotradelib/cmdatl) backtests and runs generated strategies from the command line, and a project's own `main` compiles them as below ("Compiling exported strategies"), with cmdatl's installed `cmdatl/replay/` headers if it wants cmdatl's data loaders and report.
 `--indicators naive` solves `roll_ols` with Eigen, so it needs `<Eigen/Dense>` on the include path (linking `Eigen3::Eigen` puts it there); without it, such a strategy fails to compile with a message saying so.
 A program with `measures {}` needs algotradelib's `backtest::MeasureInput`: `atls/measures.hpp` includes algotradelib's `backtest` headers, and without it the compiler says `MeasureInput` is unknown.

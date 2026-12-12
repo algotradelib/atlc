@@ -82,14 +82,27 @@ A universe program with `on_start` or `on_stop` must not compile (the prototype 
 
 ## Statements in handlers
 
-- Local declarations (fixed once declared), assignment to `state`, `if`/`else`, `for` over bounds built from literals and parameters, and `target`.
+- Local declarations (fixed once declared), assignment to `state`, `if`/`else`, `for` over bounds built from literals and parameters, `target`, and the orders `buy` and `sell`.
 - `target(x)` states the target position in shares; with named instruments `target(y, x)`.
   A finite value of magnitude at most 1e12 is truncated toward zero; an undefined, infinite or larger value states nothing.
   The last valid target stated in a handler wins: `target(keep)` does not erase an earlier one.
   A target may be negative; whether a position may go below zero is a setting of the run (cmdatl's `replay.shorts`).
+- `buy(x)` and `sell(x)` each send one order for `x` shares, in program order; with named instruments `buy(y, x)`.
+  - The quantity is truncated toward zero as a target is; an undefined, zero or negative one sends nothing, never the opposite side.
+  - `buy(x, limit = p)` is a limit order at the program's own price, put on the instrument's tick grid on the safe side (a buy down, a sell up).
+    It never becomes a market order: where `p` is undefined or not positive, or the grid is unknown, nothing is sent and the refusal is counted.
+    Without `limit`, the run prices the order as it prices a target ([the generated C++](generated-code.md), "Limit orders").
+  - A backtest can work several orders on one instrument at once: two `buy(5);` buy 10.
+    A live or mock run sends one order per instrument and drops the others until that one is accounted for, so the same two buy 5; the run prints how many plans it withheld.
+  - `held` changes with a fill, not with an order: under `if (held == 0)`, a limit order that waits is sent again on the next bar of a backtest.
+  - An order keeps its size: when the holdings it was decided on are out of date, a live run normally drops it, where it plans a target again.
+  - Selling more than is held is a setting of the run, as a negative target is.
+  - Orders are good for the day; a program cannot cancel one.
+- A handler must not have both a `target` and a `buy` or `sell` for one declared instrument, anywhere in it: also in the two arms of an `if`, or in a loop (`target-and-order`).
+  Different handlers may differ: `on_open` may buy and `on_close` state `target(0)`; one daily bar can run both ([instruments](instruments.md), "Session handlers").
 - `held` (the position, a `real`) is read in `on_bar`, and in a universe's `on_open` and `on_close`; with named instruments `y.held`, in `on_bar` only.
   `fill.price`, `fill.quantity` (`real`) and `fill.buy` (`bool`) are read in `on_fill`.
-- There is no I/O, no `while`, no recursion and no order other than a target, unless the program calls external C++ ([functions and indicators](functions-and-indicators.md), "External C++"), which the compiler does not check.
+- There is no I/O, no `while`, no recursion and no order other than these, unless the program calls external C++ ([functions and indicators](functions-and-indicators.md), "External C++"), which the compiler does not check.
 
 ## Names
 

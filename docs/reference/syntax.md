@@ -16,6 +16,7 @@
   They are not reserved: they are ordinary names everywhere, inside an indicator too (`indicator f(real window)` is valid).
 - `extern` begins an external indicator at the top level (`extern indicator f(...) { ... }`) and an external function in `functions {}` ([functions and indicators](functions-and-indicators.md), "External C++").
   It is not reserved either: it is an ordinary name everywhere else.
+- `buy`, `sell` and `limit` make an order as a whole statement (`buy(5, limit = p);`), and are ordinary names everywhere else.
 - `lower` and `upper` are not keywords, but they are reserved as names: no declaration may use them ([program structure](program-structure.md), "Names").
 
 ## Grammar
@@ -66,6 +67,7 @@ block      = '{' stmt* '}' ;
 stmt       = decl
            | NAME '=' expr ';'
            | 'target' '(' ( NAME ',' )? expr ')' ';'
+           | ( 'buy' | 'sell' ) '(' ( NAME ',' )? expr ( ',' 'limit' '=' expr )? ')' ';'
            | if_stmt
            | 'for' '(' NAME 'in' additive ':' additive ')' block
            | 'return' expr ';' ;
@@ -93,4 +95,6 @@ arg        = expr | NAME '=' expr ;                        (* named: missing = s
 - `NAME '.' NAME` is `fill.price` in `on_fill`, and `y.close` or `y.held` for an instrument named in `instruments {}`.
 - `NAME(...).NAME` reads one value of a user indicator that has several (`band(close, 20).upper`).
 - `target` is a statement, not a function: `real y = target(1) + 1;` is refused (`target-as-value`).
+- `limit =` after a comma begins the limit, so `buy(q, limit = p);` trades the quantity `q` and `buy(limit, 5);` an instrument named `limit`.
+  Anything that is not a complete order (`buy(5) + 1;`, `x = buy(5);`) is read as an expression and refused.
 - Which statements and expressions are allowed in which block is not part of the grammar; [program structure](program-structure.md) states it.
