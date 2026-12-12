@@ -33,19 +33,14 @@ on_bar {
 Status: in development, before its first release; the language may change without notice.
 
 ```sh
-atlc check mean-reversion.atls # parse and check, no C++ toolchain needed
-atlc check mean-reversion.atls --info # the struct, mode, instruments and parameters, as one JSON object for tools
-atlc build mean-reversion.atls -o mean-reversion.hpp # the C++ strategy, for your own algotradelib project
-atlc reference builtins # a chapter of the language reference, as this atlc has it (no name: the index)
+atlc check mean-reversion.atls # parse and check
+atlc build mean-reversion.atls -o mean-reversion.hpp # write the C++ strategy
+atlc reference # the language reference
 ```
 
-Add `--json` to `check` for one JSON object per diagnostic.
-`atlc` runs no strategy.
-[cmdatl](https://github.com/algotradelib/cmdatl) backtests and trades atls programs from the command line, with data, costs and fills in its run settings.
-A project of your own includes `atlc build`'s header and the runtime it writes (`atlc build --emit-runtime DIR`) in its own `main`; [the generated C++](docs/reference/generated-code.md) says how to compile it.
-[`examples/`](examples) holds a program of each shape; [cmdatl's examples](https://github.com/algotradelib/cmdatl/tree/main/examples) run them on a small synthetic file.
-
-How atlc's parts (Rust) and its runtime headers (C++) use algotradelib's modules:
+To backtest or trade a program from the command line, use [cmdatl](https://github.com/algotradelib/cmdatl).
+To compile it in your own C++ project, see [the generated C++](docs/reference/generated-code.md).
+More programs are in [`examples/`](examples).
 
 ![atlc and algotradelib](docs/architecture.png)
 
@@ -55,28 +50,21 @@ How atlc's parts (Rust) and its runtime headers (C++) use algotradelib's modules
 cargo install --git https://github.com/algotradelib/atlc
 ```
 
-`atlc` needs nothing else.
-Compiling the C++ it writes needs a C++17 compiler and an installed algotradelib (see [its install guide](https://github.com/algotradelib/algotradelib#install)); atlc's own C++ tests also need CMake.
-For continuous integration, `ghcr.io/algotradelib/atlc` holds a build of `main` for Linux (x64, arm64), macOS (arm64) and Windows (x64), and the organization's workflows install it with `uses: algotradelib/.github/actions/setup-atlc@main`; before the first release only the latest build is kept.
+Compiling the C++ it writes needs a C++17 compiler and [algotradelib](https://github.com/algotradelib/algotradelib#install).
 
 ## The language
 
-A program is a set of blocks:
-
 | Block | What it holds |
 | --- | --- |
-| `params {}` | Typed parameters with bounds (`int<lower=2> lookback = 20;`); a tuning grid runs them all from one build |
-| `series {}` | Values computed every bar before the handlers, including indicators (`roll_zscore`, `ma`, `ema`, `roll_ols(...).slope`, ...) |
-| `state {}` | Values the handlers keep from bar to bar |
-| `on_start`, `on_bar`, `on_fill`, `on_stop` | Handlers; they state a target position, or send orders with `buy` and `sell` |
-| `instruments {}`, `universe {}` | Several named instruments, or the same program over many |
-| `options {}` | How missing values enter windows (`missing = skip;`), and a longer warm-up than the indicators need (`warmup = lookback + 1;`) |
-| `functions {}`, `indicator` | Your own functions and streaming indicators, in atls or, with `extern`, in your own C++ |
+| `params {}` | Typed parameters with bounds |
+| `series {}` | Values computed every bar, with built-in indicators such as `ma` and `roll_zscore` |
+| `state {}` | Values kept from bar to bar |
+| `on_bar`, `on_fill`, ... | Handlers, which state a `target` position or send orders with `buy` and `sell` |
+| `instruments {}`, `universe {}` | Several instruments |
+| `functions {}`, `indicator` | Your own functions and indicators |
 
-A program has no I/O and no unbounded loop, and cannot read a future bar: the checker refuses it (external C++ is the user's, and not checked).
-Data, dates, costs and fills come from whatever runs the strategy, so one program can be replayed on other data or tuned without editing it.
-Live trading is not part of atls yet.
-The full definition is the [language reference](docs/reference/README.md).
+A program cannot read a future bar.
+The [language reference](docs/reference/README.md) has the rest.
 
 ## Acknowledgements
 
