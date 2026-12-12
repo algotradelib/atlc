@@ -2,18 +2,21 @@
 
 #include "./expr.hpp"
 
+#include <algotradelib/analytics>
 #include <algotradelib/strategy>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 /**
  * @file
- * @brief The target rule and how a target is priced: `Target`, `PricingRefusals` and `OrderPricing`.
+ * @brief The target rule and how targets and orders are priced: `Target`, `PricingRefusals` and `OrderPricing`.
  */
 
 namespace atls {
@@ -64,15 +67,15 @@ private:
   std::int64_t shares_{0};
 };
 
-/** @brief How many stated targets limit pricing did not submit, by reason. */
+/** @brief How many targets and orders were not submitted for want of a limit price, by reason. */
 struct PricingRefusals {
   /** @brief The price of the event that ran the handler was missing or not positive. */
   std::size_t no_basis_price_{0};
   /** @brief The instrument had no reference data, or its price grid is unknown. */
   std::size_t no_price_grid_{0};
-  /** @brief The limit's arithmetic, or its rounding onto the grid, did not fit a decimal. */
+  /** @brief The limit was undefined, or its arithmetic or rounding onto the grid did not fit a decimal. */
   std::size_t price_not_representable_{0};
-  /** @brief The limit, rounded onto the grid, was not positive. */
+  /** @brief The limit, before or after rounding onto the grid, was not positive. */
   std::size_t price_not_positive_{0};
   /** @brief The net position, summed over every holding row, did not fit a decimal. */
   std::size_t net_not_representable_{0};
@@ -95,9 +98,13 @@ struct PricingRefusals {
  * with the net position summed over every holding row. A target equal to the position is submitted without a limit,
  * so that the runner still cancels unwanted working orders. A target that cannot be priced is not submitted and is
  * counted by reason (`refusals()`): a requested limit never becomes a market order.
+ * An order of `buy` or `sell` is priced the same way, by its own side, or at the program's own limit.
  */
 class OrderPricing {
 public:
+  /** @brief The decimal places of a program's own limit where the instrument has no price grid. */
+  static constexpr std::uint8_t FREE_PRICE_SCALE = 8;
+
   /**
    * @brief Sets the pricing.
    * @param type `OrderType::MARKET` or `OrderType::LIMIT`.
@@ -168,36 +175,60 @@ public:
     if (!buy && !atl::decimal_less(order.target_quantity_, net)) {
       return true;
     }
-    if (basis.coefficient() <= 0) {
-      ++refusals_.no_basis_price_;
-      return false;
-    }
-    const auto instrument = ctx.instrument(order.instrument_);
-    if (!instrument || !instrument->price_rule_.grid_known()) {
-      ++refusals_.no_price_grid_;
-      return false;
-    }
-    const auto wanted = atl::decimal_multiply(basis, buy ? buy_ : sell_);
-    if (!wanted) {
-      ++refusals_.price_not_representable_;
-      return false;
-    }
-    auto limit =
-      atl::strategy::Price::rounded(*wanted, instrument->price_rule_, buy ? atl::OrderSide::BUY : atl::OrderSide::SELL);
-    if (!limit) {
-      ++refusals_.price_not_representable_;
-      return false;
-    }
-    if (limit->value().coefficient() <= 0) {
-      ++refusals_.price_not_positive_;
-      return false;
-    }
-    order.limit_ = std::move(limit);
-    return true;
+    order.limit_ = limit_from(ctx, order.instrument_, buy ? atl::OrderSide::BUY : atl::OrderSide::SELL, basis);
+    return order.limit_.has_value();
   }
 
   /**
-   * @brief The targets not submitted, by reason, since the strategy was made.
+   * @brief Submits an order priced as targets are, unless its quantity is below one share or its limit is refused.
+   * @param ctx The runner's context.
+   * @param instrument The instrument.
+   * @param side Buy or sell.
+   * @param quantity The shares, a `double` or a `std::int64_t`, truncated as a target's.
+   * @param basis The price of the event that ran the handler.
+   * @param tag The order's tag.
+   */
+  template <class Ctx, class Quantity>
+  void submit(
+    Ctx& ctx, const atl::InstrumentId& instrument, atl::OrderSide side, Quantity quantity, const atl::Decimal64& basis,
+    const std::string& tag
+  ) {
+    const auto size = size_of(quantity);
+    if (!size) {
+      return;
+    }
+    if (!limit_) {
+      ctx.submit(atl::strategy::OrderIntent::market(instrument, side, *size).with_tag(tag));
+    } else if (auto limit = limit_from(ctx, instrument, side, basis)) {
+      ctx.submit(atl::strategy::OrderIntent::limit(instrument, side, *size, std::move(*limit)).with_tag(tag));
+    }
+  }
+
+  /**
+   * @brief Submits an order at the program's own limit, unless its quantity is below one share or the limit is refused.
+   * @param ctx The runner's context.
+   * @param instrument The instrument.
+   * @param side Buy or sell.
+   * @param quantity The shares, a `double` or a `std::int64_t`, truncated as a target's.
+   * @param limit The limit, put on the tick grid with a buy rounded down and a sell up.
+   * @param tag The order's tag.
+   */
+  template <class Ctx, class Quantity>
+  void submit_at(
+    Ctx& ctx, const atl::InstrumentId& instrument, atl::OrderSide side, Quantity quantity, double limit,
+    const std::string& tag
+  ) {
+    const auto size = size_of(quantity);
+    if (!size) {
+      return;
+    }
+    if (auto price = limit_at(ctx, instrument, side, limit)) {
+      ctx.submit(atl::strategy::OrderIntent::limit(instrument, side, *size, std::move(*price)).with_tag(tag));
+    }
+  }
+
+  /**
+   * @brief The targets and orders not submitted, by reason, since the strategy was made.
    * @return The counts.
    */
   const PricingRefusals& refusals() const {
@@ -205,6 +236,84 @@ public:
   }
 
 private:
+  using Price = atl::strategy::Price;
+
+  // Whole shares, or nothing below one.
+  template <class Quantity>
+  static std::optional<atl::strategy::SizeSpec> size_of(Quantity quantity) {
+    Target shares;
+    shares.state(quantity);
+    if (shares.shares() <= 0) {
+      return std::nullopt;
+    }
+    return atl::strategy::SizeSpec::quantity(atl::Decimal64(shares.shares(), 0));
+  }
+
+  // The decimal places that hold every tick and band of a grid.
+  static std::uint8_t scale_of(const atl::PriceRule& rule) {
+    if (rule.bands_.empty()) {
+      return FREE_PRICE_SCALE;
+    }
+    std::uint8_t scale = 0;
+    for (const auto& band : rule.bands_) {
+      scale = std::max(scale, atl::decimal_normalized(band.from_).scale());
+      scale = std::max(scale, atl::decimal_normalized(band.tick_).scale());
+    }
+    return scale;
+  }
+
+  // The run's limit: the basis and the offset.
+  template <class Ctx>
+  std::optional<Price> limit_from(
+    Ctx& ctx, const atl::InstrumentId& id, atl::OrderSide side, const atl::Decimal64& basis
+  ) {
+    if (basis.coefficient() <= 0) {
+      ++refusals_.no_basis_price_;
+      return std::nullopt;
+    }
+    return on_grid(ctx, id, [&](const atl::PriceRule& rule) {
+      const auto wanted = atl::decimal_multiply(basis, side == atl::OrderSide::BUY ? buy_ : sell_);
+      return wanted ? Price::rounded(*wanted, rule, side) : std::nullopt;
+    });
+  }
+
+  // The program's limit.
+  template <class Ctx>
+  std::optional<Price> limit_at(Ctx& ctx, const atl::InstrumentId& id, atl::OrderSide side, double limit) {
+    if (!std::isfinite(limit)) {
+      ++refusals_.price_not_representable_;
+      return std::nullopt;
+    }
+    if (limit <= 0) {
+      ++refusals_.price_not_positive_;
+      return std::nullopt;
+    }
+    return on_grid(ctx, id, [&](const atl::PriceRule& rule) {
+      const auto wanted = atl::analytics::round_scalar_to_tick(limit, rule, side, scale_of(rule));
+      return wanted ? Price::checked(atl::decimal_normalized(*wanted), rule) : std::nullopt;
+    });
+  }
+
+  // `round` on the instrument's grid, or nothing after counting why there is no positive price.
+  template <class Ctx, class Round>
+  std::optional<Price> on_grid(Ctx& ctx, const atl::InstrumentId& id, const Round& round) {
+    const auto instrument = ctx.instrument(id);
+    if (!instrument || !instrument->price_rule_.grid_known()) {
+      ++refusals_.no_price_grid_;
+      return std::nullopt;
+    }
+    std::optional<Price> limit = round(instrument->price_rule_);
+    if (!limit) {
+      ++refusals_.price_not_representable_;
+      return std::nullopt;
+    }
+    if (limit->value().coefficient() <= 0) {
+      ++refusals_.price_not_positive_;
+      return std::nullopt;
+    }
+    return limit;
+  }
+
   bool limit_{false};
   atl::Decimal64 buy_{1, 0};
   atl::Decimal64 sell_{1, 0};
