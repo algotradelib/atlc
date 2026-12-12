@@ -1,0 +1,24 @@
+// A crossover traded in steps, half by market orders and half by limits away from the close.
+params {
+  int<lower=1> fast = 20;
+  int<lower=fast + 1> slow = 50;
+  int<lower=0> quantity = 10;
+  int<lower=0> most = 100;
+  real<lower=0, upper=1> depth = 0.003;
+}
+options {
+  warmup = slow + 1;
+}
+series {
+  real fast_avg = ma(close, fast);
+  real slow_avg = ma(close, slow);
+}
+on_bar {
+  if (fast_avg > slow_avg and held < most) {
+    buy(quantity);
+    buy(quantity, limit = close * (1 - depth));
+  } else if (fast_avg < slow_avg) {
+    sell(held / 2);
+    sell(held / 2, limit = close * (1 + depth));
+  }
+}

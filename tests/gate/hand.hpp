@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algotradelib/analytics>
 #include <algotradelib/strategy>
 
 #include <algorithm>
@@ -12,7 +13,7 @@
  * @file
  * @brief Strategies written by hand the way an experienced user of the library would (running sums over a
  *   ring, no bar history), to compare compiled programs with: `programs/pullback.atls`,
- *   `programs/trail.atls` and `programs/sma.atls`.
+ *   `programs/trail.atls`, `programs/sma.atls` and `programs/orders.atls`.
  */
 
 namespace hand {
@@ -360,6 +361,78 @@ private:
   double mean(std::size_t window) const {
     double sum = 0;
     for (std::size_t k = window; k-- > 0;) {
+      sum += closes_.ago(k);
+    }
+    return sum / static_cast<double>(window);
+  }
+};
+
+/** @brief A crossover traded in steps with `OrderIntent`, by the market and by limits: `programs/orders.atls` by hand. */
+struct Steps {
+  /** @brief Its own lookback: no bar history. */
+  static constexpr bool reads_bar_history = false;
+
+  /** @brief The parameters. */
+  struct Params {
+    /** @brief The fast average's window. */
+    std::size_t fast_{20};
+    /** @brief The slow average's window. */
+    std::size_t slow_{50};
+  };
+
+  /**
+   * @brief Trades `instrument`.
+   * @param instrument The instrument.
+   * @param params The parameters.
+   */
+  Steps(atl::InstrumentId instrument, Params params)
+  : instrument_(std::move(instrument)), params_(params), closes_(params.slow_ + 1) {}
+
+  /**
+   * @brief Sends two orders while a step is due.
+   * @param ctx The runner's context.
+   * @param bar The bar.
+   */
+  template <class Ctx>
+  void on_bar(Ctx& ctx, const atl::strategy::BarEvent& bar) {
+    const double close = to_double(bar.bar_.close_);
+    closes_.push(close);
+    if (closes_.seen_ < params_.slow_ + 1) {
+      return;
+    }
+    const double fast = mean(params_.fast_);
+    const double slow = mean(params_.slow_);
+    const double held = to_double(ctx.portfolio().net_quantity_of(instrument_).value());
+    if (fast > slow && held < 100) {
+      send(ctx, atl::OrderSide::BUY, 10, close * (1 - 0.003));
+    } else if (fast < slow && held >= 2) {
+      send(ctx, atl::OrderSide::SELL, static_cast<std::int64_t>(held / 2), close * (1 + 0.003));
+    }
+  }
+
+  /** @brief The instrument. */
+  atl::InstrumentId instrument_;
+  /** @brief The parameters. */
+  Params params_;
+  /** @brief The closes. */
+  Closes closes_;
+
+private:
+  // One market order and one at `limit`, in whole won on the tick grid.
+  template <class Ctx>
+  void send(Ctx& ctx, atl::OrderSide side, std::int64_t shares, double limit) {
+    const auto size = atl::strategy::SizeSpec::quantity(atl::Decimal64(shares, 0));
+    const auto rule = ctx.instrument(instrument_).value().price_rule_;
+    const auto price = atl::analytics::round_scalar_to_tick(limit, rule, side).value();
+    ctx.submit(atl::strategy::OrderIntent::market(instrument_, side, size));
+    ctx.submit(
+      atl::strategy::OrderIntent::limit(instrument_, side, size, atl::strategy::Price::checked(price, rule).value())
+    );
+  }
+
+  double mean(std::size_t window) const {
+    double sum = 0;
+    for (std::size_t k = 0; k < window; ++k) {
       sum += closes_.ago(k);
     }
     return sum / static_cast<double>(window);

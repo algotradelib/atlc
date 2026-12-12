@@ -225,6 +225,7 @@ fn generated_strategies() {
         "pricing-universe",
         "pricing-universe-held",
         "pricing-legs",
+        "orders",
         "data-single",
         "data-series",
         "data-named",
@@ -355,7 +356,7 @@ fn differential_gate() {
         return;
     };
     let out = scratch("gate");
-    for program in ["pullback", "trail", "sma"] {
+    for program in ["pullback", "trail", "sma", "orders"] {
         let source = root().join("tests/gate/programs").join(format!("{program}.atls"));
         for (variant, args) in VARIANTS.iter().filter(|(v, _)| *v != "keep") {
             generate(&out, &format!("{program}_{variant}"), &source, args, &[]);

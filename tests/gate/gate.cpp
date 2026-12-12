@@ -4,6 +4,10 @@
 #include "hand.hpp"
 #include "replay.hpp"
 
+#include <orders_exact.hpp>
+#include <orders_incremental.hpp>
+#include <orders_naive.hpp>
+#include <orders_noshare.hpp>
 #include <pullback_exact.hpp>
 #include <pullback_incremental.hpp>
 #include <pullback_naive.hpp>
@@ -27,8 +31,8 @@ namespace {
 namespace atl = algotradelib;
 namespace t = atlc_test;
 
-/** Three strategies, three points each, two bar series. */
-constexpr int EXPECTED_CASES = 18;
+/** Four strategies, three points each, two bar series. */
+constexpr int EXPECTED_CASES = 24;
 
 /** The replay settings: costs as on the Korean exchange, one tick of slippage, long only. */
 t::Settings settings() {
@@ -92,6 +96,15 @@ int main() {
         {{"hand SmaCrossover", t::run(hand::SmaCrossover(id, q), symbols, events, s)},
           {"incremental", compiled(atls::SmaIncremental(id))}, {"naive", compiled(atls::SmaNaive(id))},
           {"exact", compiled(atls::SmaExact(id))}, {"noshare", compiled(atls::SmaNoshare(id))}},
+        comparisons
+      );
+      const hand::Steps::Params steps{static_cast<std::size_t>(fast), static_cast<std::size_t>(slow)};
+      ++cases;
+      good += compare(
+        tag("orders") + " fast=" + std::to_string(fast) + " slow=" + std::to_string(slow),
+        {{"hand Steps", t::run(hand::Steps(id, steps), symbols, events, s)},
+          {"incremental", compiled(atls::OrdersIncremental(id))}, {"naive", compiled(atls::OrdersNaive(id))},
+          {"exact", compiled(atls::OrdersExact(id))}, {"noshare", compiled(atls::OrdersNoshare(id))}},
         comparisons
       );
     }

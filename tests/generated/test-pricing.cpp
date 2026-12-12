@@ -4,6 +4,7 @@
 #include "replay.hpp"
 
 #include <mean_reversion_incremental.hpp>
+#include <orders.hpp>
 #include <pricing.hpp>
 #include <pricing_held.hpp>
 #include <pricing_legs.hpp>
@@ -439,6 +440,54 @@ TEST_CASE("session handlers over missing days: pricing changes no target's quant
   }
   CHECK(targets > 500);
   CHECK(priced.pricing_refusals().total() == 0);
+}
+
+TEST_CASE("buy and sell: the program's own limit on the safe side of the grid, and the run's pricing without one") {
+  // `orders.atls` on one instrument at 10000: the orders submitted, and how many were refused.
+  const auto orders = [](const atl::PriceRule& rule, double price, double shares = 5, double unit = 1) {
+    Ctx ctx;
+    ctx.instruments_.push_back(instrument("A", rule));
+    auto s = limit(
+      t::with(
+        atls::Orders(std::vector<atl::InstrumentId>{t::id_of("A")}),
+        {{"price", price}, {"shares", shares}, {"unit", unit}}
+      ),
+      "0.0015"
+    );
+    s.on_bars(ctx, slice_of({daily("A", dec("10000"))}));
+    Texts out;
+    for (const auto& o : ctx.submitted()) {
+      CHECK(o.tag() == "orders");
+      out.push_back(
+        (o.side() == atl::OrderSide::BUY ? "buy " : "sell ") + o.size().as_quantity().str() + " @ " + o.limit()->str()
+      );
+    }
+    CHECK(ctx.targets().empty());
+    return std::make_pair(out, s.pricing_refusals().total());
+  };
+  const auto is = [](Texts texts, std::size_t refused = 0) {
+    return std::make_pair(std::move(texts), refused);
+  };
+  // Without a limit of its own: 10000 × 1.0015 = 10015, down to the tick.
+  const std::string by_run = "buy 1 @ 10010";
+  const std::string free = "buy 1 @ 10015";
+  auto cent = ticks_of(1);
+  cent.bands_[0].tick_ = dec("0.01");
+  CHECK(orders(cent, 10.009) == is({"buy 5 @ 10", "sell 5 @ 10.01", free}));
+  CHECK(orders(cent, 10.01) == is({"buy 5 @ 10.01", "sell 5 @ 10.01", free}));
+  const auto krx = t::krx_equity_rule();
+  CHECK(orders(krx, 4997.5) == is({"buy 5 @ 4995", "sell 5 @ 5000", by_run}));
+  const auto none = atl::PriceRule::unconstrained();
+  CHECK(orders(none, 1.234567899) == is({"buy 5 @ 1.23456789", "sell 5 @ 1.2345679", free}));
+  // Truncated toward zero; below one share nothing is sent or counted.
+  CHECK(orders(krx, 5000, 5.9) == is({"buy 5 @ 5000", "sell 5 @ 5000", by_run}));
+  CHECK(orders(krx, 5000, 0.9) == is({by_run}));
+  CHECK(orders(krx, 5000, -5) == is({by_run}));
+  // An undefined or non-positive limit, one that rounds to 0 and an unknown grid: never a market order.
+  CHECK(orders(krx, 5000, 5, 0) == is({by_run}, 2));
+  CHECK(orders(krx, -1) == is({by_run}, 2));
+  CHECK(orders(krx, 0.5) == is({"sell 5 @ 1", by_run}, 1));
+  CHECK(orders(atl::PriceRule::unknown("test"), 5000) == is({}, 3));
 }
 
 TEST_CASE("the requested price through the library's reconciliation against a supplied band") {
