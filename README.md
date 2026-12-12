@@ -68,7 +68,7 @@ A program is a set of blocks:
 | `params {}` | Typed parameters with bounds (`int<lower=2> lookback = 20;`); a tuning grid runs them all from one build |
 | `series {}` | Values computed every bar before the handlers, including indicators (`roll_zscore`, `ma`, `ema`, `roll_ols(...).slope`, ...) |
 | `state {}` | Values the handlers keep from bar to bar |
-| `on_start`, `on_bar`, `on_fill`, `on_stop` | Handlers; the only output is a target position |
+| `on_start`, `on_bar`, `on_fill`, `on_stop` | Handlers; they state a target position, or send orders with `buy` and `sell` |
 | `instruments {}`, `universe {}` | Several named instruments, or the same program over many |
 | `options {}` | How missing values enter windows (`missing = skip;`), and a longer warm-up than the indicators need (`warmup = lookback + 1;`) |
 | `functions {}`, `indicator` | Your own functions and streaming indicators, in atls or, with `extern`, in your own C++ |

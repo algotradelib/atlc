@@ -7,7 +7,7 @@
 | `atls/ops.hpp` | The runtime's umbrella, which every generated header includes: it includes `expr.hpp`, `window.hpp`, `orders.hpp` and `data.hpp` |
 | `atls/expr.hpp` | The undefined value, checked integer arithmetic and the three-valued operators on undefined values; `ATLS_NO_FMA` and the alias `atls::atl`, which the other headers share |
 | `atls/window.hpp` | Rings and the built-in indicators in each arithmetic |
-| `atls/orders.hpp` | The target rule and its pricing |
+| `atls/orders.hpp` | The target rule, and the pricing of targets and orders |
 | `atls/data.hpp` | The record and the tape of `data {}` |
 | `atls/universe.hpp` | One single-instrument strategy run over several instruments |
 | `atls/measures.hpp` | The points of a finished replay's equity curve and the reductions of `measures {}`; it needs algotradelib's `backtest::MeasureInput` |
