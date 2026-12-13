@@ -116,24 +116,20 @@ public:
     if (type != atl::OrderType::MARKET && type != atl::OrderType::LIMIT) {
       throw std::invalid_argument("order pricing: the order type is market or limit");
     }
-    const atl::Decimal64 zero(0, 0);
-    if (atl::decimal_less(offset, zero) || !atl::decimal_less(offset, atl::Decimal64(3, 1))) {
+    if (!atl::strategy::OffsetPricing::in_range(offset)) {
       throw std::invalid_argument("order pricing: the offset is at least 0 and below 0.3, not " + offset.str());
     }
     if (type == atl::OrderType::MARKET && offset.coefficient() != 0) {
       throw std::invalid_argument("order pricing: an offset prices a limit, not a market order");
     }
-    const atl::Decimal64 one(1, 0);
-    const auto buy = atl::decimal_add(one, offset);
-    const auto sell = atl::decimal_subtract(one, offset);
-    if (!buy || !sell) {
+    const auto pricing = atl::strategy::OffsetPricing::of(offset);
+    if (!pricing) {
       throw std::invalid_argument(
         "order pricing: 1 plus or minus the offset " + offset.str() + " does not fit a decimal"
       );
     }
     limit_ = type == atl::OrderType::LIMIT;
-    buy_ = *buy;
-    sell_ = *sell;
+    pricing_ = *pricing;
   }
 
   /**
@@ -171,11 +167,11 @@ public:
    */
   template <class Ctx>
   bool price(Ctx& ctx, atl::strategy::TargetPosition& order, const atl::Decimal64& basis, const atl::Decimal64& net) {
-    const bool buy = atl::decimal_less(net, order.target_quantity_);
-    if (!buy && !atl::decimal_less(order.target_quantity_, net)) {
+    const auto side = atl::strategy::OffsetPricing::side_of(net, order.target_quantity_);
+    if (!side) {
       return true;
     }
-    order.limit_ = limit_from(ctx, order.instrument_, buy ? atl::OrderSide::BUY : atl::OrderSide::SELL, basis);
+    order.limit_ = limit_from(ctx, order.instrument_, *side, basis);
     return order.limit_.has_value();
   }
 
@@ -267,14 +263,29 @@ private:
   std::optional<Price> limit_from(
     Ctx& ctx, const atl::InstrumentId& id, atl::OrderSide side, const atl::Decimal64& basis
   ) {
-    if (basis.coefficient() <= 0) {
-      ++refusals_.no_basis_price_;
-      return std::nullopt;
+    decltype(ctx.instrument(id)) instrument{};
+    if (basis.coefficient() > 0) {
+      instrument = ctx.instrument(id);
     }
-    return on_grid(ctx, id, [&](const atl::PriceRule& rule) {
-      const auto wanted = atl::decimal_multiply(basis, side == atl::OrderSide::BUY ? buy_ : sell_);
-      return wanted ? Price::rounded(*wanted, rule, side) : std::nullopt;
-    });
+    atl::strategy::PricingRefusal refusal{};
+    auto limit = pricing_.limit(side, basis, instrument ? &instrument->price_rule_ : nullptr, refusal);
+    switch (refusal) {
+      case atl::strategy::PricingRefusal::NONE:
+        break;
+      case atl::strategy::PricingRefusal::NO_BASIS_PRICE:
+        ++refusals_.no_basis_price_;
+        break;
+      case atl::strategy::PricingRefusal::NO_PRICE_GRID:
+        ++refusals_.no_price_grid_;
+        break;
+      case atl::strategy::PricingRefusal::NOT_REPRESENTABLE:
+        ++refusals_.price_not_representable_;
+        break;
+      case atl::strategy::PricingRefusal::NOT_POSITIVE:
+        ++refusals_.price_not_positive_;
+        break;
+    }
+    return limit;
   }
 
   // The program's limit.
@@ -315,8 +326,7 @@ private:
   }
 
   bool limit_{false};
-  atl::Decimal64 buy_{1, 0};
-  atl::Decimal64 sell_{1, 0};
+  atl::strategy::OffsetPricing pricing_{*atl::strategy::OffsetPricing::of(atl::Decimal64(0, 0))};
   PricingRefusals refusals_;
 };
 
