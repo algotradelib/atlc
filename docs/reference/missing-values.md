@@ -24,7 +24,7 @@ series { real z = roll_zscore(close, 20, missing = restart); } // one indicator'
 | `roll_zscore` | `restart`, `skip`, `poison` | needs a positive deviation and a defined newest value |
 | `lag`, `x[k]` | `restart`, `skip`, `poison` | the value in that exact slot, which may be missing; `min =` is refused |
 | `ema` | `restart`, `skip`, `poison` | a missing value is ignored and the previous output kept; defined once n values have been seen; `min =` is refused |
-| `rsi`, `roll_max`, `roll_min` | `restart`, `poison` | not available |
+| `rsi`, `rsi_cutler`, `roll_max`, `roll_min` | `restart`, `poison` | not available |
 | `roll_ols`, `roll_sum(x, n, m)` | always `restart` | not available; another program default does not change them, and a `missing =` argument is refused |
 | an external indicator | `restart`, `poison` | not available: a call under a program default of `skip` must state another policy ([functions and indicators](functions-and-indicators.md), "External C++") |
 

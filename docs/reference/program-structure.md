@@ -119,7 +119,7 @@ Refusing built-in names for arguments, loop variables and an indicator's window,
 - A lag must be provably at least 1: `close[0]` and `lag(close, 0)` are refused (write `close`), and a negative lag reads a future bar.
 - The lookback of a value, with L its input's lookback (a bar field has L = 1):
   - a full-window indicator of length n (`ma`, `roll_stdev`, `roll_max`, ...): L + n - 1;
-  - `lag(x, k)`, `x[k]`: L + k; `rsi(x, n)`: L + n;
+  - `lag(x, k)`, `x[k]`: L + k; `rsi(x, n)`, `rsi_cutler(x, n)`: L + n;
   - `roll_sum(x, n, m)`: L + m - 1;
   - `roll_ols(y, x, n)`: max(Ly, Lx) + n - 1;
   - a user indicator: its inputs' largest lookback plus its window's length minus one, or its declared warm-up minus one, whichever is larger (an external indicator has no window: its warm-up's);
@@ -140,7 +140,8 @@ Refusing built-in names for arguments, loop variables and an indicator's window,
   Under `missing = skip` a declared warm-up counts valid values, not bars, so where the input can be missing this figure is only a lower bound in bars, and a window over that indicator can still be partial at the first live decision.
   The checker keeps the figure as an expression of parameters, as a lookback, and refuses it past the same 256 levels.
   The gate is unchanged, so a backtest still decides from the gate over the windows there are.
-  The figure covers finite windows only: an `ema`'s seed, what an external indicator's C++ keeps beyond its declared warm-up, any state a user indicator keeps (in `update`, `enter` or `leave`, with a window or without: a declared window does not make `leave` undo `enter`), a user indicator's declared warm-up under `missing = skip` over an input that can be missing, a `poison` latch, any `state`, and the windows over them carry values from their own start, so a live run's first decision can differ from a backtest's on them.
+  The figure covers finite windows only: an `ema`'s or an `rsi`'s seed, what an external indicator's C++ keeps beyond its declared warm-up, any state a user indicator keeps (in `update`, `enter` or `leave`, with a window or without: a declared window does not make `leave` undo `enter`), a user indicator's declared warm-up under `missing = skip` over an input that can be missing, a `poison` latch, any `state`, and the windows over them carry values from their own start, so a live run's first decision can differ from a backtest's on them.
+  For `rsi` the figure covers its first value, and the seed's effect fades over later bars: on 7 daily stock series and 10 simulated ones, runs started at different bars agreed within 0.01 after a median of about 7n bars and at most 9.4n, observations on that data and not a bound (a flat stretch after gains keeps two starts apart indefinitely).
   Raising `warmup` does not help a `state`, since states change only once the gate has passed.
   In a universe with cross-sectional series the figure counts periods, but a shared value carries what every instrument's history gave it, and under `restart` an instrument's windows move on its own bars: a live run whose history holds other instruments or other missing bars than the backtest's can decide differently at first.
   Nor does the figure cover a broker that returns fewer bars than requested, or floating-point sums whose result depends on where they started.

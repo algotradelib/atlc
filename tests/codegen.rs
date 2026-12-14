@@ -160,7 +160,7 @@ fn each_mode_calls_the_algorithm_the_reference_names() {
     type Row = (&'static str, &'static str, [(&'static str, &'static str); 3]);
     let running = "update";
     let again = "recompute";
-    let rows: [Row; 20] = [
+    let rows: [Row; 21] = [
         (
             "restart",
             "ma(close, 5)",
@@ -174,6 +174,11 @@ fn each_mode_calls_the_algorithm_the_reference_names() {
         (
             "restart",
             "rsi(close, 5)",
+            [("Rsi", running), ("Rsi", running), ("Rsi", running)],
+        ),
+        (
+            "restart",
+            "rsi_cutler(close, 5)",
             [
                 ("RsiCutler", running),
                 ("RsiCutler", again),

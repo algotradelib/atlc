@@ -22,7 +22,8 @@ Each is undefined when an argument is, except `defined`, which is always defined
 | `lag(x, k)`, `x[k]` | `x` k periods ago; k at least 1 |
 | `ma(x, n)` | mean of the last n values |
 | `ema(x, n)` | seeded with the mean of the first n values, then alpha 2/(n+1) |
-| `rsi(x, n)` | Cutler's RSI: simple means of the gains and losses over the last n moves (n+1 values); 50 when nothing moved |
+| `rsi(x, n)` | Wilder's RSI: averages of the gains and losses seeded with the mean of the first n moves, then `(avg * (n - 1) + move) / n`; first value at n+1 values; 50 when both averages are 0, as when nothing has moved since its start or restart; 100 or 0 when only one side has |
+| `rsi_cutler(x, n)` | Cutler's RSI: simple means of the gains and losses over the last n moves (n+1 values); 50 when nothing moved |
 | `roll_max(x, n)`, `roll_min(x, n)` | largest and smallest of the last n values |
 | `roll_sum(x, n)`, `roll_sum(x, n, m)` | sum of the last n values; with m, defined once m of them are in |
 | `roll_stdev(x, n)` | sample standard deviation (divisor n - 1) |

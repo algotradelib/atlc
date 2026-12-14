@@ -29,7 +29,7 @@ error[unknown-function]: unknown function `buy`
   |
 8 |   buy(5) + 1;
   |   ^^^ not a function
-  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universes): xs_mean xs_sum xs_count xs_rank
+  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi rsi_cutler lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universes): xs_mean xs_sum xs_count xs_rank
 
 error[expression-statement]: this statement does nothing
  --> tests/ui/check/order-forms.atls:8:3

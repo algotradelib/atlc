@@ -1032,6 +1032,57 @@ struct Ema : Window {
 };
 
 /**
+ * @brief Wilder's RSI: averages of gains and losses seeded with the mean of the first n moves, then
+ *   `(avg * (n - 1) + move) / n`; 50 when both are 0. Needs no ring.
+ */
+struct Rsi : Window {
+  /** @brief Restarts. */
+  void reset() {
+    seen_ = 0;
+    up_ = 0;
+    down_ = 0;
+  }
+  /**
+   * @brief Takes the newest value.
+   * @param x The value.
+   * @return The RSI, or NaN before n + 1 values.
+   */
+  double update(double x) {
+    ATLS_NO_FMA
+    const std::size_t n = this->n();
+    const double nd = static_cast<double>(n);
+    ++seen_;
+    if (seen_ >= 2) {
+      const double d = x - last_;
+      const double gain = d > 0 ? d : 0.0;
+      const double loss = d > 0 ? 0.0 : std::fabs(d);
+      if (seen_ <= n + 1) {
+        up_ += gain;
+        down_ += loss;
+        if (seen_ == n + 1) {
+          up_ /= nd;
+          down_ /= nd;
+        }
+      } else {
+        up_ = (up_ * (nd - 1) + gain) / nd;
+        down_ = (down_ * (nd - 1) + loss) / nd;
+      }
+    }
+    last_ = x;
+    if (seen_ < n + 1) {
+      return NaN;
+    }
+    return up_ + down_ == 0 ? 50 : 100 * (up_ / (up_ + down_));
+  }
+
+private:
+  std::size_t seen_{0};
+  double last_{0};
+  double up_{0};
+  double down_{0};
+};
+
+/**
  * @brief The highest (Max) or lowest value over the window. Incremental: a monotonic queue of its own;
  *   recompute: scans a ring of at least n.
  */

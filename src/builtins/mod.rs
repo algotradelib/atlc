@@ -33,6 +33,7 @@ pub enum Ind {
     Sma,
     Ema,
     Rsi,
+    RsiCutler,
     Lag,
     TsMax,
     TsMin,
@@ -385,7 +386,7 @@ struct Slots {
 }
 
 /// In the order the notes list them.
-static WINDOWS: [WindowEntry; 10] = [
+static WINDOWS: [WindowEntry; 11] = [
     WindowEntry {
         id: Ind::Sma,
         name: "ma",
@@ -437,6 +438,30 @@ static WINDOWS: [WindowEntry; 10] = [
     WindowEntry {
         id: Ind::Rsi,
         name: "rsi",
+        indexed: false,
+        reads_ahead: false,
+        steps_back: true,
+        exact_slot: false,
+        two_values: TwoValues::Never,
+        may_stay_undefined: false,
+        min_refused: None,
+        skip_keeps_value: false,
+        class: Classes {
+            incremental: "atls::ops::Rsi",
+            exact: None,
+            skip: None,
+        },
+        slots: Slots {
+            incremental: None,
+            naive: None,
+            exact: None,
+            skip: None,
+            skip_naive: None,
+        },
+    },
+    WindowEntry {
+        id: Ind::RsiCutler,
+        name: "rsi_cutler",
         indexed: false,
         reads_ahead: false,
         steps_back: true,
@@ -1098,10 +1123,11 @@ mod tests {
             | Builtin::Floor => {}
         }
     }
-    const WINDOW_IDS: [Ind; 10] = [
+    const WINDOW_IDS: [Ind; 11] = [
         Ind::Sma,
         Ind::Ema,
         Ind::Rsi,
+        Ind::RsiCutler,
         Ind::Lag,
         Ind::TsMax,
         Ind::TsMin,
@@ -1115,6 +1141,7 @@ mod tests {
             Ind::Sma
             | Ind::Ema
             | Ind::Rsi
+            | Ind::RsiCutler
             | Ind::Lag
             | Ind::TsMax
             | Ind::TsMin

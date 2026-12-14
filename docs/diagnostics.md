@@ -838,7 +838,7 @@ error[unknown-function]: unknown function `cube`
   |
 2 |   target(cube(close));
   |          ^^^^ not a function
-  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universes): xs_mean xs_sum xs_count xs_rank
+  = functions: abs min max defined sign log sqrt round floor; indicators (series only): ma ema rsi rsi_cutler lag roll_max roll_min roll_sum roll_stdev roll_stdev_biased roll_zscore roll_ols; cross-sectional (universes): xs_mean xs_sum xs_count xs_rank
 ```
 
 From `tests/ui/check/unknown-function.atls`.
@@ -1707,7 +1707,7 @@ error[named-argument-not-allowed]: `abs` takes no named argument
   |
 2 |   real a = abs(close, missing = skip);
   |                       ^^^^^^^ not here
-  = only indicators over one series take `missing = ...` (ma ema lag roll_sum roll_stdev roll_stdev_biased roll_zscore, and rsi roll_max roll_min with restart or poison)
+  = only indicators over one series take `missing = ...` (ma ema lag roll_sum roll_stdev roll_stdev_biased roll_zscore, and rsi rsi_cutler roll_max roll_min with restart or poison)
 ```
 
 From `tests/ui/check/named-argument-not-allowed.atls`.
@@ -1758,7 +1758,7 @@ From `tests/ui/check/min-out-of-range.atls`.
 
 ### `skip-unsupported`
 
-`missing = skip` on an indicator without a skip rule (`rsi`, `roll_max`, `roll_min`).
+`missing = skip` on an indicator without a skip rule (`rsi`, `rsi_cutler`, `roll_max`, `roll_min`).
 
 ```
 error[skip-unsupported]: `rsi` has no `skip` rule yet

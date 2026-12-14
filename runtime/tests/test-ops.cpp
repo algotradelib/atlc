@@ -150,6 +150,64 @@ TEST_CASE("the EMA is seeded with the mean of the first n values") {
   CHECK(ema.update(6) == 0.5 * 6 + 0.5 * 2);
 }
 
+TEST_CASE("Wilder's RSI follows TA-Lib and restarts as new and gives 50 or 100 or 0 exactly") {
+  const std::vector<double> xs = {
+    44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28, 46.00,
+    46.03, 46.41, 46.22, 45.64
+  };
+  // TA-Lib cec9aef, TA_RSI period 5, default compatibility, unstable period 0.
+  const std::vector<double> talib = {
+    61.835748792270437, 67.185877466251299, 72.828890799656079, 78.807947019867569, 81.686467690524438,
+    72.007551341740168, 74.761893195367747, 54.61120176955643, 70.478039546870207, 70.478039546870193,
+    57.380019673965911, 58.415069010933607, 69.964393193095091, 59.616192564093375, 38.108493392512557
+  };
+  const std::size_t n = 5;
+  ops::Rsi rsi;
+  ops::RsiCutler cutler;
+  ops::Ring ring;
+  rsi.set(n);
+  cutler.set(n);
+  ring.reset(n + 2);
+  for (std::size_t i = 0; i < xs.size(); ++i) {
+    ring.push(xs[i]);
+    const double v = rsi.update(xs[i]);
+    const double c = cutler.update(ring);
+    if (i < n) {
+      CHECK(std::isnan(v));
+    } else {
+      CHECK(std::fabs(v - talib[i - n]) <= 1e-9);
+    }
+    if (i == n) {
+      CHECK(std::fabs(v - c) <= 1e-9);
+    }
+  }
+  rsi.reset();
+  ops::Rsi fresh;
+  fresh.set(n);
+  for (double x : xs) {
+    CHECK(same(rsi.update(x), fresh.update(x)));
+  }
+  ops::Rsi flat;
+  flat.set(3);
+  for (int i = 0; i < 6; ++i) {
+    CHECK(same(flat.update(10), i < 3 ? ops::NaN : 50));
+  }
+  ops::Rsi one;
+  one.set(1);
+  CHECK(std::isnan(one.update(100.00)));
+  CHECK(one.update(105.14) == 100);
+  CHECK(one.update(99.87) == 0);
+  ops::Rsi up;
+  ops::Rsi down;
+  up.set(n);
+  down.set(n);
+  for (std::size_t i = 0; i < 12; ++i) {
+    const double step = 0.07 * static_cast<double>(i);
+    CHECK(same(up.update(26.58 + step), i < n ? ops::NaN : 100));
+    CHECK(same(down.update(26.58 - step), i < n ? ops::NaN : 0));
+  }
+}
+
 TEST_CASE("three-valued operators and the target rule") {
   CHECK(ops::and3(0, ops::NaN) == 0);
   CHECK(std::isnan(ops::and3(1, ops::NaN)));
@@ -375,10 +433,12 @@ TEST_CASE("each indicator's arithmetic is the algorithm the reference names") {
   ops::StdevPop pop;
   ops::Zscore z;
   ops::Ema ema;
+  ops::Rsi wilder;
   for (
     auto* w :
     {static_cast<ops::Window*>(&sma), static_cast<ops::Window*>(&sum), static_cast<ops::Window*>(&rsi),
-      static_cast<ops::Window*>(&sd), static_cast<ops::Window*>(&pop), static_cast<ops::Window*>(&ema)}
+      static_cast<ops::Window*>(&sd), static_cast<ops::Window*>(&pop), static_cast<ops::Window*>(&ema),
+      static_cast<ops::Window*>(&wilder)}
   ) {
     w->set(n);
   }
@@ -390,6 +450,8 @@ TEST_CASE("each indicator's arithmetic is the algorithm the reference names") {
   double up = 0;
   double down = 0;
   double e = 0;
+  double gains = 0;
+  double losses = 0;
   bool residue = false;
   for (std::size_t i = 0; i < xs.size(); ++i) {
     const double x = xs[i];
@@ -421,7 +483,7 @@ TEST_CASE("each indicator's arithmetic is the algorithm the reference names") {
     }
     const double nd = static_cast<double>(n);
     const bool full = i + 1 >= n;
-    // incremental: running sums (ma, roll_sum, rsi, roll_stdev, roll_stdev_biased, roll_zscore).
+    // incremental: running sums (ma, roll_sum, rsi_cutler, roll_stdev, roll_stdev_biased, roll_zscore).
     CHECK(same(sma.update(ring), full ? s / nd : ops::NaN));
     CHECK(same(sum.update(ring), full ? s : ops::NaN));
     CHECK(same(rsi.update(ring), i >= n ? (up + down == 0 ? 50 : 100 * up / (up + down)) : ops::NaN));
@@ -450,6 +512,25 @@ TEST_CASE("each indicator's arithmetic is the algorithm the reference names") {
       e = alpha * x + (1 - alpha) * e;
     }
     CHECK(same(ema.update(x), i + 1 >= n ? e : ops::NaN));
+    // rsi: Wilder's recurrence, in every mode.
+    if (i >= 1) {
+      const double d = x - xs[i - 1];
+      const double gain = d > 0 ? d : 0.0;
+      const double loss = d > 0 ? 0.0 : std::fabs(d);
+      if (i <= n) {
+        gains += gain;
+        losses += loss;
+        if (i == n) {
+          gains /= nd;
+          losses /= nd;
+        }
+      } else {
+        gains = (gains * (nd - 1) + gain) / nd;
+        losses = (losses * (nd - 1) + loss) / nd;
+      }
+    }
+    const double wilder_value = gains + losses == 0 ? 50 : 100 * (gains / (gains + losses));
+    CHECK(same(wilder.update(x), i >= n ? wilder_value : ops::NaN));
   }
   // Prices in cents leave running sums apart from sums again, which is what makes the modes differ at all.
   CHECK(residue);

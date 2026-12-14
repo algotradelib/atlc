@@ -11,7 +11,7 @@ options {
 }
 series {
   real average = ma(close, trend);
-  real level = rsi(close, fast);
+  real level = rsi_cutler(close, fast);
 }
 on_bar {
   if (held == 0 and close > average and level < entry) {
