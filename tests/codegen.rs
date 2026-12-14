@@ -174,7 +174,11 @@ fn each_mode_calls_the_algorithm_the_reference_names() {
         (
             "restart",
             "rsi(close, 5)",
-            [("Rsi", running), ("Rsi", again), ("RsiExact", running)],
+            [
+                ("RsiCutler", running),
+                ("RsiCutler", again),
+                ("RsiCutlerExact", running),
+            ],
         ),
         (
             "restart",

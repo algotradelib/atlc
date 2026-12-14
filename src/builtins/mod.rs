@@ -446,8 +446,8 @@ static WINDOWS: [WindowEntry; 10] = [
         min_refused: None,
         skip_keeps_value: false,
         class: Classes {
-            incremental: "atls::ops::Rsi",
-            exact: Some("atls::ops::RsiExact"),
+            incremental: "atls::ops::RsiCutler",
+            exact: Some("atls::ops::RsiCutlerExact"),
             skip: None,
         },
         slots: Slots {

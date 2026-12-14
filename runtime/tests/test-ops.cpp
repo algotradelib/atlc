@@ -70,7 +70,7 @@ TEST_CASE("incremental indicators equal the recomputed window on whole numbers")
     ring.reset(n + 2);
     ops::Sma sma;
     ops::TsSum sum;
-    ops::Rsi rsi;
+    ops::RsiCutler rsi;
     ops::Lag lag;
     ops::TsMax high;
     ops::TsMin low;
@@ -110,8 +110,8 @@ TEST_CASE("subtraction-free sums equal the recomputed window on whole numbers, a
     ops::SmaExact exact;
     ops::TsSum sum;
     ops::TsSumExact sum_exact;
-    ops::Rsi rsi;
-    ops::RsiExact rsi_exact;
+    ops::RsiCutler rsi;
+    ops::RsiCutlerExact rsi_exact;
     sma.set(n);
     exact.set(n);
     sum.set(n);
@@ -370,7 +370,7 @@ TEST_CASE("each indicator's arithmetic is the algorithm the reference names") {
   ops::Sma sma;
   ops::SmaExact sma_exact;
   ops::TsSum sum;
-  ops::Rsi rsi;
+  ops::RsiCutler rsi;
   ops::Stdev sd;
   ops::StdevPop pop;
   ops::Zscore z;

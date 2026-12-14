@@ -197,7 +197,7 @@ struct Lag : Window {
 };
 
 /** @brief Cutler's RSI over the last n moves, 50 when nothing moved. Incremental: a ring of n + 2. */
-struct Rsi : Window {
+struct RsiCutler : Window {
   /** @brief Restarts. */
   void reset() {
     up_ = 0;
@@ -948,8 +948,8 @@ struct TsSumExact : WindowSum {
   }
 };
 
-/** @brief `Rsi` over two subtraction-free window sums, of up and of down moves. Needs no ring. */
-struct RsiExact : Window {
+/** @brief `RsiCutler` over two subtraction-free window sums, of up and of down moves. Needs no ring. */
+struct RsiCutlerExact : Window {
   /**
    * @brief Sets the length.
    * @param n The length.
