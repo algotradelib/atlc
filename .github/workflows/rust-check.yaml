@@ -1,11 +1,38 @@
 # The Rust checks: lints and every test that needs no C++ toolchain, on each platform, and the declared minimum Rust.
 # The C++ suites are in cpp-check.yaml, the formatting in format-check.yaml.
+# It runs when a file it builds from or its tests read changes: the documents and examples too.
 on:
   workflow_dispatch:
   push:
     branches: [main, master, 'hotfix/*', 'release/*', develop]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.gitattributes'
+      - 'src/**'
+      - 'grammar/**'
+      - 'runtime/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'docs/reference/**'
+      - 'docs/diagnostics.md'
+      - 'README.md'
+      - '.github/workflows/rust-check.yaml'
   pull_request:
     branches: [main, master, develop]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.gitattributes'
+      - 'src/**'
+      - 'grammar/**'
+      - 'runtime/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'docs/reference/**'
+      - 'docs/diagnostics.md'
+      - 'README.md'
+      - '.github/workflows/rust-check.yaml'
 
 name: rust-check
 
