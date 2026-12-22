@@ -1,5 +1,5 @@
-# The Rust checks: formatting, lints and every test that needs no C++ toolchain, on each platform, and the declared
-# minimum Rust. The C++ suites are in cpp-check.yaml.
+# The Rust checks: lints and every test that needs no C++ toolchain, on each platform, and the declared minimum Rust.
+# The C++ suites are in cpp-check.yaml, the formatting in format-check.yaml.
 on:
   workflow_dispatch:
   push:
@@ -20,14 +20,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy, rustfmt
-      - run: cargo fmt --check
+          components: clippy
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       # Deep programs are refused, never a stack overflow, in a release build too.
       - run: cargo test --release --test depth
       # The grammar is its own package, so LALRPOP never enters the main package's build.
-      - run: cargo fmt --check --manifest-path grammar/Cargo.toml
       - run: cargo test --manifest-path grammar/Cargo.toml
       # The main package has no dependency of any kind.
       - name: no dependency

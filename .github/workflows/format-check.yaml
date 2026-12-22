@@ -1,8 +1,9 @@
-# Checks the layout against .clang-format and fails on any difference; it never changes a file.
+# Checks the C++ layout against .clang-format and the Rust with rustfmt, and fails on any difference; it never changes a
+# file.
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, develop]
+    branches: [main, master, 'hotfix/*', 'release/*', develop]
   pull_request:
     branches: [main, master, develop]
 
