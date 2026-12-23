@@ -1,6 +1,7 @@
 # atlc
 
 <!-- badges: start -->
+[![Release](https://img.shields.io/github/v/release/algotradelib/atlc)](https://github.com/algotradelib/atlc/releases/latest)
 [![rust-check](https://github.com/algotradelib/atlc/actions/workflows/rust-check.yaml/badge.svg?branch=main)](https://github.com/algotradelib/atlc/actions/workflows/rust-check.yaml?query=branch%3Amain)
 [![cpp-check](https://github.com/algotradelib/atlc/actions/workflows/cpp-check.yaml/badge.svg?branch=main)](https://github.com/algotradelib/atlc/actions/workflows/cpp-check.yaml?query=branch%3Amain)
 [![codecov](https://codecov.io/gh/algotradelib/atlc/graph/badge.svg)](https://codecov.io/gh/algotradelib/atlc)
