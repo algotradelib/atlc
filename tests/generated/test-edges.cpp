@@ -35,7 +35,9 @@ atl::strategy::BarEvent bar_of(const std::string& symbol, std::int64_t close, bo
     bar.open_ = bar.close_;
   }
   bar.volume_ = atl::Decimal64(1000, 0);
-  return atl::strategy::make_bar_event(t::id_of(symbol), atl::BarInterval::ONE_DAY, atl::BarStamp::OPEN, bar);
+  return atl::strategy::make_bar_event(
+    t::id_of(symbol), atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::OPEN, bar
+  );
 }
 
 /** The shares `on_bar` targets on one bar at `price`, or nothing. */

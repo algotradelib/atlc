@@ -130,7 +130,7 @@ inline std::vector<atl::strategy::BarEvent> daily_events(const std::vector<Serie
   for (const auto& [k, i] : order) {
     out.push_back(
       atl::strategy::make_bar_event(
-        id_of(all[k].symbol_), atl::BarInterval::ONE_DAY, atl::BarStamp::OPEN, all[k].bars_[i]
+        id_of(all[k].symbol_), atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::OPEN, all[k].bars_[i]
       )
     );
   }
@@ -154,12 +154,16 @@ inline std::vector<atl::strategy::BarEvent> session_events(const std::vector<Ser
     point.timestamp_ = session.opens_at(noon);
     point.high_ = point.low_ = point.close_ = *point.open_;
     out.push_back(
-      atl::strategy::make_bar_event(day.instrument_, atl::BarInterval::ONE_DAY, atl::BarStamp::CLOSE, point)
+      atl::strategy::make_bar_event(
+        day.instrument_, atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::CLOSE, point
+      )
     );
     atl::Bar whole = day.bar_;
     whole.timestamp_ = session.closes_at(noon);
     out.push_back(
-      atl::strategy::make_bar_event(day.instrument_, atl::BarInterval::ONE_DAY, atl::BarStamp::CLOSE, whole)
+      atl::strategy::make_bar_event(
+        day.instrument_, atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::CLOSE, whole
+      )
     );
   }
   // Every instrument's open before any day's bar.

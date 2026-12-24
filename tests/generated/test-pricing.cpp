@@ -70,7 +70,9 @@ atl::strategy::BarEvent daily(const std::string& symbol, const atl::Decimal64& c
   bar.open_ = close;
   bar.high_ = bar.low_ = bar.close_ = close;
   bar.volume_ = atl::Decimal64(100000, 0);
-  return atl::strategy::make_bar_event(t::id_of(symbol), atl::BarInterval::ONE_DAY, atl::BarStamp::OPEN, bar);
+  return atl::strategy::make_bar_event(
+    t::id_of(symbol), atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::OPEN, bar
+  );
 }
 
 /** One slice of the bars given. */
@@ -581,7 +583,7 @@ atl::strategy::BarEvent day_of(int day, std::int64_t open, std::int64_t high, st
   bar.low_ = atl::Decimal64(low, 0);
   bar.close_ = atl::Decimal64(close, 0);
   bar.volume_ = atl::Decimal64(100000, 0);
-  return atl::strategy::make_bar_event(t::id_of("A"), atl::BarInterval::ONE_DAY, atl::BarStamp::OPEN, bar);
+  return atl::strategy::make_bar_event(t::id_of("A"), atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::OPEN, bar);
 }
 
 /** One target on the first day's close, then what the backtester did with its order. */

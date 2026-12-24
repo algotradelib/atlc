@@ -45,7 +45,9 @@ atl::strategy::BarEvent bar_at(const std::string& symbol, Clock::time_point end,
   bar.open_ = atl::Decimal64(100, 0);
   bar.high_ = bar.low_ = bar.close_ = atl::Decimal64(100, 0);
   bar.volume_ = atl::Decimal64(1000, 0);
-  auto event = atl::strategy::make_bar_event(t::id_of(symbol), atl::BarInterval::ONE_MINUTE, atl::BarStamp::CLOSE, bar);
+  auto event = atl::strategy::make_bar_event(
+    t::id_of(symbol), atl::BarInterval{1, atl::BarUnit::MINUTE}, atl::BarStamp::CLOSE, bar
+  );
   event.top_of_book_ = book;
   return event;
 }
@@ -54,7 +56,7 @@ atl::strategy::BarEvent bar_at(const std::string& symbol, Clock::time_point end,
 atl::strategy::BarSlice slice_of(Clock::time_point end, std::vector<atl::strategy::BarEvent> bars) {
   atl::strategy::BarSlice slice;
   slice.period_end_ = end;
-  slice.interval_ = atl::BarInterval::ONE_MINUTE;
+  slice.interval_ = atl::BarInterval{1, atl::BarUnit::MINUTE};
   slice.bars_ = std::move(bars);
   return slice;
 }

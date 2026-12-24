@@ -35,7 +35,9 @@ atl::strategy::BarEvent bar_at(const std::string& symbol, Clock::time_point end)
   bar.open_ = atl::Decimal64(100, 0);
   bar.high_ = bar.low_ = bar.close_ = atl::Decimal64(100, 0);
   bar.volume_ = atl::Decimal64(1000, 0);
-  return atl::strategy::make_bar_event(t::id_of(symbol), atl::BarInterval::ONE_DAY, atl::BarStamp::CLOSE, bar);
+  return atl::strategy::make_bar_event(
+    t::id_of(symbol), atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::CLOSE, bar
+  );
 }
 
 /** A record of value `name` known at `at`, for `symbol` or for every instrument. */

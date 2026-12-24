@@ -46,7 +46,9 @@ atl::strategy::BarEvent bar(const std::string& symbol, int day, std::int64_t clo
     b.open_ = b.close_;
   }
   b.volume_ = atl::Decimal64(1000, 0);
-  return atl::strategy::make_bar_event(t::id_of(symbol), atl::BarInterval::ONE_DAY, atl::BarStamp::OPEN, b);
+  return atl::strategy::make_bar_event(
+    t::id_of(symbol), atl::BarInterval{1, atl::BarUnit::DAY}, atl::BarStamp::OPEN, b
+  );
 }
 
 /** One period's slice of `bars`, in the order given. */
