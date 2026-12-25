@@ -43,13 +43,14 @@ To backtest or trade a program from the command line, use [cmdatl](https://githu
 To compile it in your own C++ project, see [the generated C++](docs/reference/generated-code.md).
 More programs are in [`examples/`](examples).
 
-![atlc and algotradelib](docs/architecture.png)
-
 ## Install
 
 ```sh
-cargo install --git https://github.com/algotradelib/atlc
+curl -fsSL https://raw.githubusercontent.com/algotradelib/install/main/install.sh | sh -s -- atlc
 ```
+
+The [installer](https://github.com/algotradelib/install) has the supported systems and the options.
+With Rust, `cargo install --git https://github.com/algotradelib/atlc` builds it instead.
 
 Compiling the C++ it writes needs a C++17 compiler and [algotradelib](https://github.com/algotradelib/algotradelib#install).
 
@@ -66,6 +67,8 @@ Compiling the C++ it writes needs a C++17 compiler and [algotradelib](https://gi
 
 A program cannot read a future bar.
 The [language reference](docs/reference/README.md) has the rest.
+
+![atlc and algotradelib](docs/architecture.png)
 
 ## Acknowledgements
 
